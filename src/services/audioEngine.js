@@ -3,6 +3,7 @@
  * Features:
  * - Dual HTMLAudioElement architecture for true gapless playback
  * - Smooth Web Audio / programmatic crossfading without gaps
+ * - Monotonic session counter + mutex-protected transitions to eliminate cascading skips
  * - High-frequency time subscription without triggering React component tree re-renders
  * - Next track preloading and instant switching
  */
@@ -20,13 +21,20 @@ class AudioEngine {
     this.crossfadeDuration = 2.0; // Seconds
     this.crossfadeEnabled = true;
 
+    // Monotonic playback session counter: discards events from previous tracks
+    this.sessionId = 0;
+
     // Active state
     this.currentTrack = null;
     this.nextTrack = null;
     this.isPlaying = false;
-    this.isCrossfading = false;
+    this.isTransitioning = false;
     this.duration = 0;
     this.currentTime = 0;
+
+    // Guard to ensure auto-crossfade or ended triggers at most ONCE per track session
+    this.sessionEndedTriggered = false;
+    this.lastErrorTime = 0;
 
     // Event listeners
     this.timeSubscribers = new Set();
@@ -34,18 +42,17 @@ class AudioEngine {
     this.onEndedCallback = null;
     this.onErrorCallback = null;
 
-    this.crossfadeTimer = null;
     this.fadeInterval = null;
 
-    this._setupAudioListeners(this.primaryAudio);
-    this._setupAudioListeners(this.secondaryAudio);
+    this._setupAudioListeners(this.primaryAudio, 'primary');
+    this._setupAudioListeners(this.secondaryAudio, 'secondary');
   }
 
-  _setupAudioListeners(audio) {
+  _setupAudioListeners(audio, label) {
     audio.preload = 'auto';
 
     audio.addEventListener('timeupdate', () => {
-      if (audio === this.activeAudio) {
+      if (audio === this.activeAudio && !this.isTransitioning) {
         this.currentTime = audio.currentTime;
         this.duration = audio.duration || this.duration;
         this._notifyTime();
@@ -53,13 +60,19 @@ class AudioEngine {
         // Check if we should trigger gapless auto-crossfade before end of track
         if (
           this.crossfadeEnabled &&
-          !this.isCrossfading &&
+          this.crossfadeDuration > 0 &&
+          this.isPlaying &&
+          !this.sessionEndedTriggered &&
           this.nextTrack &&
-          audio.duration > 0 &&
-          audio.currentTime >= audio.duration - this.crossfadeDuration &&
-          audio.duration - audio.currentTime <= this.crossfadeDuration
+          this.nextTrack.url &&
+          audio.duration > 8 &&
+          audio.currentTime >= audio.duration - this.crossfadeDuration
         ) {
-          this._startAutoCrossfade();
+          // Crossfade only if standby audio has buffered enough data to start instantly
+          if (this.standbyAudio.src === this.nextTrack.url && this.standbyAudio.readyState >= 2) {
+            this.sessionEndedTriggered = true;
+            this._startAutoCrossfade();
+          }
         }
       }
     });
@@ -72,19 +85,27 @@ class AudioEngine {
     });
 
     audio.addEventListener('ended', () => {
-      if (audio === this.activeAudio && !this.isCrossfading) {
+      // Only process ended if this is the active audio and transition hasn't already fired for this session
+      if (audio === this.activeAudio && !this.sessionEndedTriggered && !this.isTransitioning) {
+        this.sessionEndedTriggered = true;
         if (this.onEndedCallback) {
-          this.onEndedCallback();
+          this.onEndedCallback(false);
         }
       }
     });
 
     audio.addEventListener('error', (e) => {
-      if (audio === this.activeAudio) {
-        console.warn('Audio playback error:', e);
-        if (this.onErrorCallback) {
-          this.onErrorCallback(e);
-        }
+      // Ignore errors if audio has no source or is currently the standby element
+      if (!audio.src || audio !== this.activeAudio || !this.isPlaying) return;
+
+      const now = Date.now();
+      // Debounce error handling: never skip more than once every 4 seconds
+      if (now - this.lastErrorTime < 4000) return;
+      this.lastErrorTime = now;
+
+      console.warn(`[AudioEngine ${label}] playback error:`, e);
+      if (this.onErrorCallback) {
+        this.onErrorCallback(e);
       }
     });
   }
@@ -95,28 +116,84 @@ class AudioEngine {
     if (!track || !track.url) return;
     const { startTime = 0, withCrossfade = false } = options;
 
+    const currentSession = ++this.sessionId;
+    this.sessionEndedTriggered = false;
     this.currentTrack = track;
 
+    this._stopFades();
+
+    // Crossfade requested and applicable
     if (withCrossfade && this.crossfadeEnabled && this.isPlaying) {
-      await this._crossfadeTo(track, startTime);
+      await this._crossfadeTo(track, startTime, currentSession);
       return;
     }
 
     // Direct playback on active audio element
-    this._stopFades();
-    this.activeAudio.src = track.url;
+    this.isTransitioning = false;
+
+    // If standbyAudio already has this track buffered, swap directly!
+    if (this.standbyAudio.src === track.url && this.standbyAudio.readyState >= 2) {
+      const outgoing = this.activeAudio;
+      const incoming = this.standbyAudio;
+
+      outgoing.pause();
+      outgoing.currentTime = 0;
+      outgoing.volume = 0;
+
+      incoming.volume = this.targetVolume;
+      incoming.playbackRate = this.playbackRate;
+      incoming.currentTime = startTime;
+
+      this.activeAudio = incoming;
+      this.standbyAudio = outgoing;
+
+      try {
+        await incoming.play();
+        if (this.sessionId !== currentSession) return;
+        this.isPlaying = true;
+        this.currentTime = incoming.currentTime;
+        this.duration = incoming.duration || 0;
+        this._notifyState();
+        this._notifyTime();
+        return;
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.warn('Standby swap play failed, falling back to direct load:', err);
+        }
+      }
+    }
+
+    // Standard load & play on activeAudio
+    const outgoing = this.standbyAudio;
+    outgoing.pause();
+    outgoing.currentTime = 0;
+    outgoing.volume = 0;
+
+    if (this.activeAudio.src !== track.url) {
+      this.activeAudio.src = track.url;
+      this.activeAudio.load();
+    }
+
     this.activeAudio.currentTime = startTime;
     this.activeAudio.volume = this.targetVolume;
     this.activeAudio.playbackRate = this.playbackRate;
 
     try {
       await this.activeAudio.play();
+      if (this.sessionId !== currentSession) return;
       this.isPlaying = true;
+      this.currentTime = this.activeAudio.currentTime;
+      this.duration = this.activeAudio.duration || 0;
       this._notifyState();
+      this._notifyTime();
     } catch (err) {
-      console.warn('Play interrupted or failed:', err);
-      this.isPlaying = false;
-      this._notifyState();
+      if (err.name !== 'AbortError') {
+        console.warn('Play interrupted or failed:', err);
+      }
+      if (this.sessionId === currentSession) {
+        this.isPlaying = false;
+        this._notifyState();
+      }
     }
   }
 
@@ -134,6 +211,7 @@ class AudioEngine {
 
   pause() {
     this._stopFades();
+    this.isTransitioning = false;
     this.activeAudio.pause();
     this.isPlaying = false;
     this._notifyState();
@@ -158,7 +236,7 @@ class AudioEngine {
   setVolume(vol) {
     const clamped = Math.max(0, Math.min(1, vol));
     this.targetVolume = clamped;
-    if (!this.isCrossfading) {
+    if (!this.isTransitioning) {
       this.activeAudio.volume = clamped;
     }
     this._notifyState();
@@ -181,18 +259,22 @@ class AudioEngine {
   preloadNextTrack(track) {
     this.nextTrack = track;
     if (track && track.url && this.standbyAudio.src !== track.url) {
-      this.standbyAudio.src = track.url;
-      this.standbyAudio.preload = 'auto';
-      this.standbyAudio.volume = 0;
-      this.standbyAudio.currentTime = 0;
-      this.standbyAudio.load();
+      try {
+        this.standbyAudio.src = track.url;
+        this.standbyAudio.preload = 'auto';
+        this.standbyAudio.volume = 0;
+        this.standbyAudio.currentTime = 0;
+        this.standbyAudio.load();
+      } catch (err) {
+        console.warn('Preload next track warning:', err);
+      }
     }
   }
 
   // --- Gapless Crossfade Logic ---
 
-  async _crossfadeTo(newTrack, startTime = 0) {
-    this.isCrossfading = true;
+  async _crossfadeTo(newTrack, startTime = 0, session) {
+    this.isTransitioning = true;
     this._stopFades();
 
     const outgoing = this.activeAudio;
@@ -201,6 +283,7 @@ class AudioEngine {
     // Prepare incoming track
     if (incoming.src !== newTrack.url) {
       incoming.src = newTrack.url;
+      incoming.load();
     }
     incoming.currentTime = startTime;
     incoming.volume = 0;
@@ -209,16 +292,38 @@ class AudioEngine {
     try {
       await incoming.play();
     } catch (e) {
-      console.warn('Crossfade incoming play error:', e);
+      if (session !== this.sessionId) return;
+      console.warn('Crossfade incoming play error, falling back to direct play:', e);
+      this.isTransitioning = false;
+      this.playTrack(newTrack, { startTime, withCrossfade: false });
+      return;
     }
 
+    if (session !== this.sessionId) {
+      incoming.pause();
+      return;
+    }
+
+    // Switch activeAudio to incoming immediately so timeupdate on outgoing is ignored
+    this.activeAudio = incoming;
+    this.standbyAudio = outgoing;
+    this.currentTime = incoming.currentTime;
+    this.duration = incoming.duration || 0;
+
     const durationMs = Math.max(500, this.crossfadeDuration * 1000);
-    const steps = 30;
+    const steps = 20;
     const intervalMs = durationMs / steps;
-    const startVolume = outgoing.volume;
+    const startVolume = outgoing.volume || this.targetVolume;
     let stepCount = 0;
 
     this.fadeInterval = setInterval(() => {
+      if (session !== this.sessionId) {
+        this._stopFades();
+        outgoing.pause();
+        outgoing.volume = 0;
+        return;
+      }
+
       stepCount++;
       const ratio = stepCount / steps;
 
@@ -229,22 +334,19 @@ class AudioEngine {
         this._stopFades();
         outgoing.pause();
         outgoing.currentTime = 0;
+        outgoing.volume = 0;
 
-        // Swap roles
-        this.activeAudio = incoming;
-        this.standbyAudio = outgoing;
-        this.isCrossfading = false;
+        this.isTransitioning = false;
         this.isPlaying = true;
-        this.currentTrack = newTrack;
         this._notifyState();
+        this._notifyTime();
       }
     }, intervalMs);
   }
 
   _startAutoCrossfade() {
-    if (!this.nextTrack || this.isCrossfading) return;
+    if (!this.nextTrack || this.isTransitioning) return;
     if (this.onEndedCallback) {
-      // Trigger next song transition via callback with crossfade
       this.onEndedCallback(true);
     }
   }
@@ -254,18 +356,12 @@ class AudioEngine {
       clearInterval(this.fadeInterval);
       this.fadeInterval = null;
     }
-    if (this.crossfadeTimer) {
-      clearTimeout(this.crossfadeTimer);
-      this.crossfadeTimer = null;
-    }
-    this.isCrossfading = false;
   }
 
   // --- Subscriptions for React & DOM (Zero-Rerender Audio Progress) ---
 
   subscribeTime(callback) {
     this.timeSubscribers.add(callback);
-    // Initial emit
     callback({
       currentTime: this.currentTime,
       duration: this.duration,

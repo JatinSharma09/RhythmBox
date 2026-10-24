@@ -11,6 +11,7 @@ import api from "../services/apiClient";
 import audioEngine from "../services/audioEngine";
 import { AudioPlaybackStateContext } from "./AudioPlaybackStateContext";
 import { useToast } from "./ToastContext";
+import { normalizeSong } from "../utils/songUtils";
 
 export const PlayerContext = createContext(null);
 export const PlayerStateContext = createContext(null);
@@ -347,22 +348,15 @@ export const PlayerProvider = ({ children }) => {
         // If no queue saved from previous session, initialize with trending
         setQueueState((prevQueue) => {
           if (prevQueue.length === 0 && fetchedSongs.length > 0) {
+            const normalizedTrending = fetchedSongs.map(normalizeSong).filter((s) => s && s.url);
             setCurrentSong((prevSong) => {
-              if (!prevSong?.id) {
-                const first = fetchedSongs[0];
-                return {
-                  id: first.id,
-                  title: first.name,
-                  artist: first.artists?.all?.[0]?.name || first.artists?.primary?.[0]?.name || "Unknown Artist",
-                  album: first.album?.name || "Trending",
-                  image: first.image?.[2]?.url || first.image?.[0]?.url,
-                  url: first.downloadUrl?.[4]?.url || first.downloadUrl?.[0]?.url,
-                };
+              if (!prevSong?.id && normalizedTrending.length > 0) {
+                return normalizedTrending[0];
               }
               return prevSong;
             });
             setCurrentSongIndex(0);
-            return fetchedSongs;
+            return normalizedTrending;
           }
           return prevQueue;
         });
@@ -385,79 +379,106 @@ export const PlayerProvider = ({ children }) => {
     };
   }, []);
 
-  // Song playback action
-  const playSong = useCallback((song, options = {}) => {
-    if (!song || !song.url) return;
+  // Song playback action with safe normalization and queue synchronization
+  const playSong = useCallback((rawSong, options = {}) => {
+    if (!rawSong) return;
+    const song = normalizeSong(rawSong);
+    if (!song || !song.url) {
+      console.warn("Attempted to play track without valid audio URL:", rawSong);
+      return;
+    }
 
     setCurrentSong(song);
     addToHistory(song);
 
-    // Find in queue
-    const index = queue.findIndex((q) => q.id === song.id);
-    if (index !== -1) {
-      setCurrentSongIndex(index);
-    }
+    // Keep queue in sync: match existing index or insert track after current song
+    setQueueState((prevQueue) => {
+      const matchIndex = prevQueue.findIndex((q) => String(q.id) === String(song.id));
+      if (matchIndex !== -1) {
+        setCurrentSongIndex(matchIndex);
+        return prevQueue;
+      }
+      const insertAt = currentSongIndex >= 0 && currentSongIndex < prevQueue.length
+        ? currentSongIndex + 1
+        : prevQueue.length;
+      const nextQueue = [
+        ...prevQueue.slice(0, insertAt),
+        song,
+        ...prevQueue.slice(insertAt),
+      ];
+      setCurrentSongIndex(insertAt);
+      return nextQueue;
+    });
 
-    // Play through dual audio engine with gapless/crossfade support
     audioEngine.playTrack(song, options);
-  }, [queue, addToHistory]);
+  }, [addToHistory, currentSongIndex]);
 
   const togglePlayPause = useCallback(() => {
     if (!currentSong.url && queue.length > 0) {
-      // Start queue if none active
-      const nextIndex = currentSongIndex >= 0 ? currentSongIndex : 0;
-      const s = queue[nextIndex];
-      playSong({
-        id: s.id,
-        title: s.name || s.title,
-        artist: s.artists?.primary?.[0]?.name || s.artist || "Unknown Artist",
-        album: s.album?.name || s.album || "",
-        image: s.image?.[2]?.url || s.image,
-        url: s.downloadUrl?.[4]?.url || s.url,
-      });
-      return;
+      const nextIndex = currentSongIndex >= 0 && currentSongIndex < queue.length ? currentSongIndex : 0;
+      const s = normalizeSong(queue[nextIndex]);
+      if (s) {
+        playSong(s);
+        return;
+      }
     }
     audioEngine.togglePlayPause();
   }, [currentSong, queue, currentSongIndex, playSong]);
 
   // Next / Previous song resolution
-  const getNextTrackInfo = useCallback((direction = 1) => {
-    if (queue.length === 0) return null;
+  // direction: +1 for Next, -1 for Previous
+  // isAutoEnd: true when called automatically upon track end
+  const getNextTrackInfo = useCallback((direction = 1, isAutoEnd = false) => {
+    if (!queue || queue.length === 0) return null;
 
-    let nextIndex = currentSongIndex + direction;
+    let nextIndex;
 
-    if (shuffle) {
-      nextIndex = Math.floor(Math.random() * queue.length);
-    } else if (repeat === 2) {
-      // Repeat one
-      nextIndex = currentSongIndex;
-    } else if (repeat === 1) {
-      // Repeat all
-      if (nextIndex >= queue.length) nextIndex = 0;
-      if (nextIndex < 0) nextIndex = queue.length - 1;
+    // 1. Repeat ONE (repeat === 2) when track ended automatically
+    if (repeat === 2 && isAutoEnd) {
+      nextIndex = currentSongIndex >= 0 ? currentSongIndex : 0;
+    }
+    // 2. Shuffle mode: pick a random track distinct from current
+    else if (shuffle && queue.length > 1) {
+      let randIndex;
+      do {
+        randIndex = Math.floor(Math.random() * queue.length);
+      } while (randIndex === currentSongIndex);
+      nextIndex = randIndex;
+    }
+    // 3. Sequential navigation
+    else {
+      nextIndex = currentSongIndex + direction;
+
+      if (repeat === 1) {
+        // Repeat ALL: wrap around
+        if (nextIndex >= queue.length) nextIndex = 0;
+        if (nextIndex < 0) nextIndex = queue.length - 1;
+      } else if (repeat === 2 && !isAutoEnd) {
+        // Repeat ONE but user manually clicked Next/Prev: advance with wrap
+        if (nextIndex >= queue.length) nextIndex = 0;
+        if (nextIndex < 0) nextIndex = queue.length - 1;
+      } else {
+        // Repeat OFF (repeat === 0): stop at queue boundaries
+        if (nextIndex < 0 || nextIndex >= queue.length) {
+          return null;
+        }
+      }
     }
 
     if (nextIndex >= 0 && nextIndex < queue.length) {
       const raw = queue[nextIndex];
       return {
         index: nextIndex,
-        song: {
-          id: raw.id,
-          title: raw.name || raw.title,
-          artist: raw.artists?.primary?.[0]?.name || raw.artists?.all?.[0]?.name || raw.artist || "Unknown Artist",
-          album: raw.album?.name || raw.album || "",
-          image: raw.image?.[2]?.url || raw.image?.[0]?.url || raw.image,
-          url: raw.downloadUrl?.[4]?.url || raw.downloadUrl?.[0]?.url || raw.url,
-        },
+        song: normalizeSong(raw),
       };
     }
 
     return null;
   }, [queue, currentSongIndex, shuffle, repeat]);
 
-  const playNextSong = useCallback((withCrossfade = false) => {
-    const next = getNextTrackInfo(1);
-    if (next) {
+  const playNextSong = useCallback((withCrossfade = false, isAutoEnd = false) => {
+    const next = getNextTrackInfo(1, isAutoEnd);
+    if (next && next.song) {
       setCurrentSongIndex(next.index);
       playSong(next.song, { withCrossfade });
     } else {
@@ -467,19 +488,23 @@ export const PlayerProvider = ({ children }) => {
   }, [getNextTrackInfo, playSong]);
 
   const playPreviousSong = useCallback(() => {
-    const prev = getNextTrackInfo(-1);
-    if (prev) {
+    // If track has been playing for more than 3 seconds, restart it
+    if (audioEngine.currentTime > 3) {
+      audioEngine.seek(0);
+      return;
+    }
+    const prev = getNextTrackInfo(-1, false);
+    if (prev && prev.song) {
       setCurrentSongIndex(prev.index);
       playSong(prev.song);
     } else {
-      audioEngine.pause();
-      setIsPlaying(false);
+      audioEngine.seek(0);
     }
   }, [getNextTrackInfo, playSong]);
 
   // Preload next track whenever current song or queue changes
   useEffect(() => {
-    const next = getNextTrackInfo(1);
+    const next = getNextTrackInfo(1, true);
     if (next && next.song) {
       audioEngine.preloadNextTrack(next.song);
       api.prefetchNextTrack(next.song);
@@ -489,12 +514,15 @@ export const PlayerProvider = ({ children }) => {
   // Set audio engine callbacks
   useEffect(() => {
     audioEngine.onEndedCallback = (shouldCrossfade) => {
-      playNextSong(shouldCrossfade);
+      playNextSong(shouldCrossfade, true);
     };
 
-    audioEngine.onErrorCallback = () => {
-      addToast("Playback error on current track. Skipping...", "error");
-      playNextSong(false);
+    audioEngine.onErrorCallback = (err) => {
+      console.warn("AudioEngine error callback:", err);
+      addToast("Playback issue on current track. Skipping...", "error");
+      setTimeout(() => {
+        playNextSong(false, true);
+      }, 500);
     };
   }, [playNextSong, addToast]);
 
@@ -504,12 +532,21 @@ export const PlayerProvider = ({ children }) => {
   }, []);
 
   const toggleShuffle = useCallback(() => {
-    setShuffle((prev) => !prev);
-  }, []);
+    setShuffle((prev) => {
+      const next = !prev;
+      addToast(next ? "Shuffle turned ON" : "Shuffle turned OFF", "info");
+      return next;
+    });
+  }, [addToast]);
 
   const toggleRepeat = useCallback(() => {
-    setRepeat((prev) => (prev + 1) % 3);
-  }, []);
+    setRepeat((prev) => {
+      const next = (prev + 1) % 3;
+      const labels = ["Repeat OFF", "Repeat ALL", "Repeat ONE"];
+      addToast(labels[next], "info");
+      return next;
+    });
+  }, [addToast]);
 
   const changePlaybackSpeed = useCallback((speed) => {
     setPlaybackSpeedState(speed);
@@ -522,10 +559,13 @@ export const PlayerProvider = ({ children }) => {
   }, []);
 
   const setQueue = useCallback((newQueue) => {
-    setQueueState(newQueue);
+    const normalized = (newQueue || []).map(normalizeSong).filter((s) => s && s.url);
+    setQueueState(normalized);
   }, []);
 
-  const addToQueue = useCallback((song) => {
+  const addToQueue = useCallback((rawSong) => {
+    const song = normalizeSong(rawSong);
+    if (!song) return;
     setQueueState((prev) => [...prev, song]);
     addToast("Added to queue", "success");
   }, [addToast]);
