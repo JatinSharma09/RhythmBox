@@ -333,6 +333,15 @@ export const api = {
   },
 
   /**
+   * Fetch song lyrics by ID
+   */
+  async getSongLyrics(id) {
+    if (!id) return null;
+    const res = await request(`/songs/${id}/lyrics`, { ttl: 24 * 60 * 60 * 1000 });
+    return res?.data || null;
+  },
+
+  /**
    * For You page playlist feeds
    */
   async getForYouData() {

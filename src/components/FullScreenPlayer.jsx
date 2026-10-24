@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { LazyMotion, domAnimation, m, AnimatePresence } from "framer-motion";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import FullScreenProgressBar from "./FullScreenProgressBar";
+import LyricsView from "./LyricsView";
 import {
   DndContext,
   closestCenter,
@@ -26,6 +27,7 @@ import {
   MdQueueMusic,
   MdSkipNext,
   MdSkipPrevious,
+  MdOutlineLyrics,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
@@ -52,7 +54,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
     toggleFavorite,
   } = usePlayerDispatch();
 
-  const [showQueue, setShowQueue] = useState(false);
+  const [activeTab, setActiveTab] = useState("queue"); // "queue" | "lyrics"
+  const [mobileView, setMobileView] = useState("player"); // "player" | "lyrics" | "queue"
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -85,6 +88,12 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
 
   const isFav = favorites?.some((f) => f.id === currentSong?.id);
 
+  // Tab change handler for desktop and mobile
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    setMobileView(tab);
+  };
+
   return (
     <LazyMotion features={domAnimation}>
       <AnimatePresence>
@@ -112,7 +121,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
             {/* Content */}
             <div className="relative z-10 h-full flex flex-col">
               {/* Header */}
-              <div className="flex items-center justify-between p-4 md:p-4">
+              <div className="flex items-center justify-between p-4 md:p-4 border-b border-white/5">
                 <button
                   onClick={onClose}
                   aria-label="Minimize full screen player"
@@ -120,29 +129,46 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                 >
                   <MdKeyboardArrowDown size={28} />
                 </button>
+
                 <span className="text-xs font-medium tracking-widest uppercase text-white/60">
-                  Now Playing
+                  {mobileView === "lyrics" ? "Lyrics" : mobileView === "queue" ? "Up Next" : "Now Playing"}
                 </span>
-                <button
-                  onClick={() => setShowQueue(!showQueue)}
-                  aria-label="Toggle queue"
-                  className={`p-2 rounded-full transition-colors md:hidden ${
-                    showQueue
-                      ? "bg-primary/20 text-primary"
-                      : "bg-white/5 hover:bg-white/10 text-white"
-                  }`}
-                >
-                  <MdQueueMusic size={24} />
-                </button>
+
+                {/* Mobile View Toggles (Lyrics & Queue) */}
+                <div className="flex items-center gap-2 md:hidden">
+                  <button
+                    onClick={() => setMobileView(mobileView === "lyrics" ? "player" : "lyrics")}
+                    aria-label="Toggle lyrics"
+                    className={`p-2 rounded-full transition-colors ${
+                      mobileView === "lyrics"
+                        ? "bg-primary/20 text-primary"
+                        : "bg-white/5 hover:bg-white/10 text-white"
+                    }`}
+                  >
+                    <MdOutlineLyrics size={22} />
+                  </button>
+                  <button
+                    onClick={() => setMobileView(mobileView === "queue" ? "player" : "queue")}
+                    aria-label="Toggle queue"
+                    className={`p-2 rounded-full transition-colors ${
+                      mobileView === "queue"
+                        ? "bg-primary/20 text-primary"
+                        : "bg-white/5 hover:bg-white/10 text-white"
+                    }`}
+                  >
+                    <MdQueueMusic size={22} />
+                  </button>
+                </div>
+
                 <div className="w-10 hidden md:block" />
               </div>
 
               {/* Main Content Area */}
               <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-                {/* Main Player Section (Mobile: Full width, Desktop: Left 55%) */}
+                {/* Main Player Section (Mobile: Full width when in 'player' mode, Desktop: Left 55%) */}
                 <div
                   className={`flex flex-col items-center justify-center px-6 md:px-12 md:w-[55%] ${
-                    showQueue ? "hidden md:flex" : "flex"
+                    mobileView !== "player" ? "hidden md:flex" : "flex"
                   }`}
                 >
                   {/* Album Art with LazyMotion */}
@@ -204,7 +230,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                   </div>
 
                   {/* Playback Controls */}
-                  <div className="flex items-center justify-center gap-8 md:gap-10 mb-8">
+                  <div className="flex items-center justify-center gap-6 md:gap-8 mb-8">
                     <button
                       onClick={toggleShuffle}
                       aria-label="Toggle shuffle"
@@ -252,54 +278,109 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     >
                       {repeat === 2 ? <MdRepeatOne size={24} /> : <MdRepeat size={24} />}
                     </button>
+
+                    {/* Quick Lyrics Toggle Button */}
+                    <button
+                      onClick={() => {
+                        const target = (activeTab === "lyrics" || mobileView === "lyrics") ? "queue" : "lyrics";
+                        handleTabChange(target);
+                      }}
+                      aria-label="Toggle lyrics"
+                      title="Lyrics"
+                      className={`p-2 transition-colors ${
+                        (activeTab === "lyrics" || mobileView === "lyrics")
+                          ? "text-primary bg-primary/10 rounded-full"
+                          : "text-gray-400 hover:text-white"
+                      }`}
+                    >
+                      <MdOutlineLyrics size={24} />
+                    </button>
                   </div>
                 </div>
 
-                {/* Queue Section (Mobile: Conditional, Desktop: Right 45%) */}
+                {/* Queue / Lyrics Section (Mobile: Conditional Full View, Desktop: Right 45%) */}
                 <div
                   className={`flex-1 flex flex-col md:w-[45%] bg-black/20 md:bg-transparent ${
-                    showQueue ? "flex min-h-0" : "hidden md:flex"
+                    mobileView !== "player" ? "flex min-h-0" : "hidden md:flex"
                   }`}
                 >
-                  <div className="p-4 md:p-6 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-white">Up Next</h3>
-                    <span className="text-sm text-gray-400">{queue.length} songs</span>
-                  </div>
-                  <div className="flex-1 overflow-y-auto px-4 pb-24 md:pb-6 custom-scrollbar">
-                    <DndContext
-                      sensors={sensors}
-                      collisionDetection={closestCenter}
-                      onDragEnd={handleDragEnd}
-                    >
-                      <SortableContext
-                        items={queue.map((item) => item.id)}
-                        strategy={verticalListSortingStrategy}
+                  {/* Segmented Tab Switcher (Up Next vs Lyrics) */}
+                  <div className="p-4 md:p-6 pb-3 flex items-center justify-between border-b border-white/5">
+                    <div className="flex items-center gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
+                      <button
+                        onClick={() => handleTabChange("queue")}
+                        className={`px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition-all duration-200 ${
+                          (mobileView === "queue" || (activeTab === "queue" && mobileView === "player"))
+                            ? "bg-white/15 text-white shadow-sm"
+                            : "text-gray-400 hover:text-white"
+                        }`}
                       >
-                        <div className="space-y-2">
-                          {queue?.length > 0 ? (
-                            queue.map((song, index) => {
-                              const isCurrent =
-                                currentSong?.id === song.id && currentSongIndex === index;
-                              return (
-                                <SortableFullScreenQueueItem
-                                  key={song.id}
-                                  song={song}
-                                  index={index}
-                                  isCurrent={isCurrent}
-                                  playSong={playSong}
-                                  cleanTitle={cleanTitle}
-                                />
-                              );
-                            })
-                          ) : (
-                            <div className="text-center py-12 text-gray-500">
-                              <p>Queue is empty</p>
-                            </div>
-                          )}
-                        </div>
-                      </SortableContext>
-                    </DndContext>
+                        Up Next ({queue.length})
+                      </button>
+                      <button
+                        onClick={() => handleTabChange("lyrics")}
+                        className={`px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 ${
+                          (mobileView === "lyrics" || (activeTab === "lyrics" && mobileView === "player"))
+                            ? "bg-white/15 text-white shadow-sm"
+                            : "text-gray-400 hover:text-white"
+                        }`}
+                      >
+                        <MdOutlineLyrics size={16} />
+                        Lyrics
+                      </button>
+                    </div>
+
+                    {/* Return to player on mobile button */}
+                    <button
+                      onClick={() => setMobileView("player")}
+                      className="md:hidden text-xs text-primary font-medium hover:underline"
+                    >
+                      Back to Player
+                    </button>
                   </div>
+
+                  {/* Tab Body: LyricsView or Queue List */}
+                  {(activeTab === "lyrics" || mobileView === "lyrics") ? (
+                    <div className="flex-1 p-3 md:p-6 pt-2 overflow-hidden flex flex-col min-h-0">
+                      <LyricsView currentSong={currentSong} />
+                    </div>
+                  ) : (
+                    <div className="flex-1 overflow-y-auto px-4 pb-24 md:pb-6 custom-scrollbar">
+                      <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={handleDragEnd}
+                      >
+                        <SortableContext
+                          items={queue.map((item) => item.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          <div className="space-y-2 pt-2">
+                            {queue?.length > 0 ? (
+                              queue.map((song, index) => {
+                                const isCurrent =
+                                  currentSong?.id === song.id && currentSongIndex === index;
+                                return (
+                                  <SortableFullScreenQueueItem
+                                    key={song.id}
+                                    song={song}
+                                    index={index}
+                                    isCurrent={isCurrent}
+                                    playSong={playSong}
+                                    cleanTitle={cleanTitle}
+                                  />
+                                );
+                              })
+                            ) : (
+                              <div className="text-center py-12 text-gray-500">
+                                <p>Queue is empty</p>
+                              </div>
+                            )}
+                          </div>
+                        </SortableContext>
+                      </DndContext>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
