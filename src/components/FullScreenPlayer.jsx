@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { LazyMotion, domAnimation, m, AnimatePresence } from "framer-motion";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import FullScreenProgressBar from "./FullScreenProgressBar";
-import LyricsView from "./LyricsView";
+import LyricsPanel from "./LyricsPanel";
 import {
   DndContext,
   closestCenter,
@@ -339,10 +339,13 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     </button>
                   </div>
 
-                  {/* Tab Body: LyricsView or Queue List */}
+                  {/* Tab Body: LyricsPanel or Queue List */}
                   {(activeTab === "lyrics" || mobileView === "lyrics") ? (
-                    <div className="flex-1 p-3 md:p-6 pt-2 overflow-hidden flex flex-col min-h-0">
-                      <LyricsView currentSong={currentSong} />
+                    <div className="flex-1 overflow-hidden flex flex-col min-h-0 relative">
+                      <LyricsPanel
+                        currentSong={currentSong}
+                        onClose={() => setMobileView("player")}
+                      />
                     </div>
                   ) : (
                     <div className="flex-1 overflow-y-auto px-4 pb-24 md:pb-6 custom-scrollbar">
