@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import Card from "./Card";
 import CardSkeleton from "./CardSkeleton";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 
 const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
   const dataToRender = Data || [];
@@ -130,7 +130,7 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
           {/* Mobile: Compact List (4 items) */}
           <div className="sm:hidden w-full">
             <AnimatePresence mode="wait" custom={direction} initial={false}>
-              <motion.div
+              <m.div
                 key={`mobile-${currentPage}`}
                 custom={direction}
                 variants={variants}
@@ -149,14 +149,14 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
                     cleanTitle={cleanTitle}
                   />
                 ))}
-              </motion.div>
+              </m.div>
             </AnimatePresence>
           </div>
 
           {/* Desktop: Grid Layout (7 items) */}
           <div className="hidden sm:block w-full">
             <AnimatePresence mode="wait" custom={direction} initial={false}>
-              <motion.div
+              <m.div
                 key={`desktop-${currentPage}`}
                 custom={direction}
                 variants={variants}
@@ -176,7 +176,7 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
                     />
                   </div>
                 ))}
-              </motion.div>
+              </m.div>
             </AnimatePresence>
           </div>
         </>

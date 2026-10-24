@@ -36,7 +36,7 @@ function getCached(key) {
       memoryCache.set(key, parsed);
       return { data: parsed.data, isStale };
     }
-  } catch (e) {
+  } catch (_e) {
     // sessionStorage quota or security error ignored
   }
 
@@ -51,7 +51,7 @@ function setCache(key, data, ttl = DEFAULT_TTL_MS) {
   memoryCache.set(key, item);
   try {
     sessionStorage.setItem(`rb_cache_${key}`, JSON.stringify(item));
-  } catch (e) {
+  } catch (_e) {
     // Ignore quota issues
   }
 }
@@ -367,7 +367,7 @@ export const api = {
         link.href = url;
         document.head.appendChild(link);
       }
-    } catch (e) {
+    } catch (_e) {
       // Ignore prefetch errors
     }
   },

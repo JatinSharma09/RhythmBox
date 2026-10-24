@@ -25,19 +25,15 @@ export const usePlayer = () => {
 };
 
 export const usePlayerState = () => {
-  const context = useContext(PlayerStateContext);
-  if (!context) {
-    return useContext(PlayerContext);
-  }
-  return context;
+  const state = useContext(PlayerStateContext);
+  const unified = useContext(PlayerContext);
+  return state || unified;
 };
 
 export const usePlayerDispatch = () => {
-  const context = useContext(PlayerDispatchContext);
-  if (!context) {
-    return useContext(PlayerContext);
-  }
-  return context;
+  const dispatch = useContext(PlayerDispatchContext);
+  const unified = useContext(PlayerContext);
+  return dispatch || unified;
 };
 
 export const PlayerProvider = ({ children }) => {
@@ -176,7 +172,7 @@ export const PlayerProvider = ({ children }) => {
     audioEngine.setVolume(volume);
     audioEngine.setCrossfade(crossfadeEnabled, 2.0);
     audioEngine.setPlaybackRate(playbackSpeed);
-  }, []);
+  }, [volume, crossfadeEnabled, playbackSpeed]);
 
   // Subscribe to audioEngine time updates (throttled to 4Hz for React state, while audioEngine itself handles precise playback)
   useEffect(() => {
@@ -349,22 +345,27 @@ export const PlayerProvider = ({ children }) => {
         setHomePlaylists(fetchedPlaylists);
 
         // If no queue saved from previous session, initialize with trending
-        if (queue.length === 0 && fetchedSongs.length > 0) {
-          setQueueState(fetchedSongs);
-          if (!currentSong.id) {
-            const first = fetchedSongs[0];
-            const normalized = {
-              id: first.id,
-              title: first.name,
-              artist: first.artists?.all?.[0]?.name || first.artists?.primary?.[0]?.name || "Unknown Artist",
-              album: first.album?.name || "Trending",
-              image: first.image?.[2]?.url || first.image?.[0]?.url,
-              url: first.downloadUrl?.[4]?.url || first.downloadUrl?.[0]?.url,
-            };
-            setCurrentSong(normalized);
+        setQueueState((prevQueue) => {
+          if (prevQueue.length === 0 && fetchedSongs.length > 0) {
+            setCurrentSong((prevSong) => {
+              if (!prevSong?.id) {
+                const first = fetchedSongs[0];
+                return {
+                  id: first.id,
+                  title: first.name,
+                  artist: first.artists?.all?.[0]?.name || first.artists?.primary?.[0]?.name || "Unknown Artist",
+                  album: first.album?.name || "Trending",
+                  image: first.image?.[2]?.url || first.image?.[0]?.url,
+                  url: first.downloadUrl?.[4]?.url || first.downloadUrl?.[0]?.url,
+                };
+              }
+              return prevSong;
+            });
             setCurrentSongIndex(0);
+            return fetchedSongs;
           }
-        }
+          return prevQueue;
+        });
       } catch (err) {
         if (isMounted) {
           console.error("Failed to load home data:", err);

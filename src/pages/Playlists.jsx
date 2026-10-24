@@ -4,7 +4,7 @@ import { PlayerContext } from "../context/PlayerContext";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import CardSkeleton from "../components/CardSkeleton";
 import PlaylistCard from "../components/PlaylistCard";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 
 // Pure Component handling display
 export const PlaylistsContent = React.memo(({
@@ -150,7 +150,7 @@ export const PlaylistsContent = React.memo(({
 
         {/* Mobile: Compact List (4 items) */}
         <AnimatePresence mode="wait" custom={direction} initial={false}>
-          <motion.div
+          <m.div
             key={`mobile-playlist-${currentPage}`}
             custom={direction}
             variants={variants}
@@ -169,7 +169,7 @@ export const PlaylistsContent = React.memo(({
                 cleanTitle={cleanTitle}
               />
             ))}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
 
         {/* Desktop: Horizontal Scroll */}

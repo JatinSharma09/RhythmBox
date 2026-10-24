@@ -1,11 +1,14 @@
 import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { LazyMotion, domAnimation } from "framer-motion";
 import { PlayerProvider } from "./context/PlayerContext";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import Player from "./components/Player";
+import PageSkeletonFallback from "./components/PageSkeletonFallback";
+import ReloadPrompt from "./components/ReloadPrompt";
 
-// Lazy load pages
+// Route-level code splitting
 const Home = lazy(() => import("./pages/Home"));
 const Explore = lazy(() => import("./pages/Explore"));
 const Playlists = lazy(() => import("./pages/Playlists"));
@@ -15,48 +18,46 @@ const ForYou = lazy(() => import("./pages/ForYou"));
 const PlaylistDetail = lazy(() => import("./pages/PlaylistDetail"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
-// Loading fallback component
-const PageLoader = () => (
-  <div className="flex items-center justify-center h-full text-white">
-    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500"></div>
-  </div>
-);
-
 const App = () => {
   return (
-    <PlayerProvider>
-      <BrowserRouter>
-        <div className="flex h-screen overflow-hidden">
-          {/* Sidebar - always visible */}
-          <Sidebar />
+    <LazyMotion features={domAnimation}>
+      <PlayerProvider>
+        <BrowserRouter>
+          <div className="flex h-screen overflow-hidden bg-background">
+            {/* Sidebar - responsive desktop / bottom mobile */}
+            <Sidebar />
 
-          {/* Main content area */}
-          <main className="flex flex-col flex-1 bg-background text-white">
-            {/* Navbar - always on top */}
-            <Navbar />
+            {/* Main content area */}
+            <main className="flex flex-col flex-1 bg-background text-white min-w-0">
+              {/* Sticky Navbar */}
+              <Navbar />
 
-            {/* Page content */}
-            <div className="flex-1 overflow-y-auto">
-              <Suspense fallback={<PageLoader />}>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/explore" element={<Explore />} />
-                  <Route path="/playlists" element={<Playlists />} />
-                  <Route path="/history" element={<History />} />
-                  <Route path="/favorites" element={<Favorites />} />
-                  <Route path="/foryou" element={<ForYou />} />
-                  <Route path="/playlist/:id" element={<PlaylistDetail />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Suspense>
-            </div>
+              {/* Dynamic Route Content with Skeleton Fallbacks */}
+              <div className="flex-1 overflow-y-auto">
+                <Suspense fallback={<PageSkeletonFallback />}>
+                  <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/explore" element={<Explore />} />
+                    <Route path="/playlists" element={<Playlists />} />
+                    <Route path="/history" element={<History />} />
+                    <Route path="/favorites" element={<Favorites />} />
+                    <Route path="/foryou" element={<ForYou />} />
+                    <Route path="/playlist/:id" element={<PlaylistDetail />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </div>
+            </main>
 
-            {/* Music player - always at bottom */}
-          </main>
-          <Player />
-        </div>
-      </BrowserRouter>
-    </PlayerProvider >
+            {/* Persistent Audio Player */}
+            <Player />
+
+            {/* In-App PWA Update Available Prompt */}
+            <ReloadPrompt />
+          </div>
+        </BrowserRouter>
+      </PlayerProvider>
+    </LazyMotion>
   );
 };
 

@@ -1,0 +1,76 @@
+import React, { useState, useEffect } from "react";
+import audioEngine from "../services/audioEngine";
+
+function formatTime(time) {
+  if (isNaN(time) || time < 0) return "0:00";
+  const minutes = Math.floor(time / 60);
+  const seconds = Math.floor(time % 60)
+    .toString()
+    .padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+const PlayerProgressBar = ({ className = "" }) => {
+  const [timeInfo, setTimeInfo] = useState({
+    currentTime: audioEngine.currentTime,
+    duration: audioEngine.duration,
+    progress: audioEngine.duration > 0 ? (audioEngine.currentTime / audioEngine.duration) * 100 : 0,
+  });
+
+  const [isSeeking, setIsSeeking] = useState(false);
+  const [seekVal, setSeekVal] = useState(0);
+
+  useEffect(() => {
+    const unsubscribe = audioEngine.subscribeTime((info) => {
+      if (!isSeeking) {
+        setTimeInfo(info);
+      }
+    });
+    return unsubscribe;
+  }, [isSeeking]);
+
+  const handleSeekChange = (e) => {
+    setIsSeeking(true);
+    setSeekVal(parseFloat(e.target.value));
+  };
+
+  const handleSeekEnd = (e) => {
+    const newTime = parseFloat(e.target.value);
+    audioEngine.seek(newTime);
+    setIsSeeking(false);
+  };
+
+  const displayCurrent = isSeeking ? seekVal : timeInfo.currentTime;
+  const displayProgress = timeInfo.duration > 0 ? (displayCurrent / timeInfo.duration) * 100 : 0;
+
+  return (
+    <div className={`flex items-center gap-3 w-full group ${className}`}>
+      <span className="text-xs text-gray-400 font-medium tabular-nums w-10 text-right select-none">
+        {formatTime(displayCurrent)}
+      </span>
+      <div className="relative flex-1 h-1 bg-white/10 rounded-full overflow-hidden cursor-pointer group-hover:h-1.5 transition-all">
+        <div
+          className="absolute top-0 left-0 h-full bg-primary rounded-full transition-none"
+          style={{ width: `${Math.min(100, Math.max(0, displayProgress))}%` }}
+        />
+        <input
+          type="range"
+          min="0"
+          max={timeInfo.duration || 0}
+          step="0.1"
+          value={displayCurrent}
+          onChange={handleSeekChange}
+          onMouseUp={handleSeekEnd}
+          onTouchEnd={handleSeekEnd}
+          aria-label="Seek time slider"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
+      </div>
+      <span className="text-xs text-gray-400 font-medium tabular-nums w-10 select-none">
+        {formatTime(timeInfo.duration)}
+      </span>
+    </div>
+  );
+};
+
+export default React.memo(PlayerProgressBar);

@@ -2,22 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="assets/disc-3.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="RhythmBox - A modern, sleek music player for your favorite tunes." />
-    <title>RhythmBox</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <meta name="theme-color" content="#0F0F0F" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="RhythmBox - A modern, sleek, high-performance music streaming player for your favorite tunes." />
+    
+    <!-- Open Graph / Social Media -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="RhythmBox - Modern Music Streaming Web Player" />
+    <meta property="og:description" content="Stream high-quality music, explore trending playlists, and organize custom tracks with seamless gapless playback." />
+    <meta property="og:image" content="/favicon.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Apple Web App Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="RhythmBox" />
+
+    <title>RhythmBox - Modern Music Player</title>
+
+    <!-- Google Fonts Preconnect and Non-blocking Stylesheet -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" />
   </head>
-  <body
-    class="text-white m-0 p-0 bg-[#171719] overscroll-none"
-    style="
-      ::-webkit-scrollbar {
-        width: 7px;
-        display: none;
-      }
-    "
-  >
+  <body class="text-white m-0 p-0 bg-background antialiased overscroll-none select-none">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
