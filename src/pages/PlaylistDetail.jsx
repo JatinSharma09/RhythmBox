@@ -1,20 +1,60 @@
-import React, { useContext } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import React, { useContext, useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PlayerContext } from "../context/PlayerContext";
-import { FaPlay, FaArrowLeft } from "react-icons/fa";
+import api from "../services/apiClient";
+import { FaPlay, FaArrowLeft, FaSpinner } from "react-icons/fa";
 import { MdShuffle, MdPlayArrow } from "react-icons/md";
 
 const PlaylistDetail = () => {
+  const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { playSong, cleanTitle, setQueue } = useContext(PlayerContext);
 
-  const playlist = location.state?.playlist;
+  const [playlist, setPlaylist] = useState(location.state?.playlist || null);
+  const [loading, setLoading] = useState(!location.state?.playlist);
+  const [error, setError] = useState(null);
 
-  if (!playlist) {
+  useEffect(() => {
+    if (!playlist && id) {
+      let isMounted = true;
+      setLoading(true);
+      api.getPlaylist(id)
+        .then((data) => {
+          if (isMounted) {
+            if (data) {
+              setPlaylist(data);
+            } else {
+              setError("Playlist not found");
+            }
+          }
+        })
+        .catch((err) => {
+          if (isMounted) setError(err.message || "Failed to load playlist");
+        })
+        .finally(() => {
+          if (isMounted) setLoading(false);
+        });
+
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [id, playlist]);
+
+  if (loading) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-white p-6">
-        <p className="text-gray-400 mb-4">Playlist not found</p>
+        <FaSpinner className="animate-spin text-primary text-4xl mb-4" />
+        <p className="text-gray-400">Loading playlist...</p>
+      </div>
+    );
+  }
+
+  if (error || !playlist) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-white p-6">
+        <p className="text-gray-400 mb-4">{error || "Playlist not found"}</p>
         <button
           onClick={() => navigate(-1)}
           className="text-primary hover:underline"

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useContext } from "react";
-import axios from "axios";
+import React, { useState, useEffect, useCallback, useContext, useRef } from "react";
+import api from "../services/apiClient";
 import { PlayerContext } from "../context/PlayerContext";
 import { FaSearch, FaSpinner, FaPlay } from "react-icons/fa";
 
@@ -86,10 +86,11 @@ const Explore = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const { playSong, setQueue, cleanTitle, searchHistory, addToSearchHistory, removeFromSearchHistory } = useContext(PlayerContext);
+  const { playSong, setQueue, searchHistory, addToSearchHistory, removeFromSearchHistory } = useContext(PlayerContext);
+  const abortControllerRef = useRef(null);
 
-  // Debounced search function
-  const fetchSearchResults = useCallback(async (query) => {
+  // Debounced search function with AbortController cancellation
+  const fetchSearchResults = useCallback(async (query, signal) => {
     if (!query.trim()) {
       setSearchResults({ albums: [], songs: [], artists: [], playlists: [] });
       setError(null);
@@ -100,40 +101,35 @@ const Explore = () => {
     setLoading(true);
     setError(null);
     try {
-      // Fetch all categories in parallel for efficiency
-      const [songsRes, albumsRes, artistsRes, playlistsRes] = await Promise.all([
-        axios.get(`https://saavanapi-mu.vercel.app/api/search/songs?query=${encodeURIComponent(query)}`),
-        axios.get(`https://saavanapi-mu.vercel.app/api/search/albums?query=${encodeURIComponent(query)}`),
-        axios.get(`https://saavanapi-mu.vercel.app/api/search/artists?query=${encodeURIComponent(query)}`),
-        axios.get(`https://saavanapi-mu.vercel.app/api/search/playlists?query=${encodeURIComponent(query)}`),
-      ]);
-
-      setSearchResults({
-        songs: songsRes.data?.data?.results || [],
-        albums: albumsRes.data?.data?.results || [],
-        artists: artistsRes.data?.data?.results || [],
-        playlists: playlistsRes.data?.data?.results || [],
-      });
-      
-      // Add to history only if results are found and it's a new search (simple check)
-      // Moving addToSearchHistory to onBlur or Enter key might be better to avoid spamming history while typing
+      const results = await api.searchAll(query, signal);
+      setSearchResults(results);
     } catch (err) {
+      if (err.name === 'AbortError') return;
       console.error("Search failed:", err);
       setError("Failed to fetch search results. Please try again.");
       setSearchResults({ albums: [], songs: [], artists: [], playlists: [] });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
-  // Effect for debouncing the search query
+  // Effect for debouncing the search query with AbortController
   useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     const handler = setTimeout(() => {
-      fetchSearchResults(searchQuery);
-    }, 500);
+      fetchSearchResults(searchQuery, controller.signal);
+    }, 350);
 
     return () => {
       clearTimeout(handler);
+      controller.abort();
     };
   }, [searchQuery, fetchSearchResults]);
 
@@ -149,7 +145,7 @@ const Explore = () => {
 
   // Function to handle click on any search result card
   const handleCardClick = useCallback(async (item, type) => {
-    setLoading(true); // Show loading while fetching full details
+    setLoading(true);
     try {
       let songsToPlay = [];
       let songToStart = null;
@@ -158,49 +154,55 @@ const Explore = () => {
         songToStart = {
           id: item.id,
           title: item.title || item.name,
-          artist: item.primaryArtists || item.artists.primary[0].name || "Unknown Artist",
+          artist: item.primaryArtists || item.artists?.primary?.[0]?.name || "Unknown Artist",
           album: item.album || "Unknown Album",
-          image: item.image?.[2]?.url,
-          url: item.downloadUrl?.[4]?.url,
+          image: item.image?.[2]?.url || item.image?.[0]?.url,
+          url: item.downloadUrl?.[4]?.url || item.downloadUrl?.[0]?.url,
         };
         songsToPlay = [songToStart];
       } else if (type === 'album') {
-        const albumDetailsRes = await axios.get(`https://saavanapi-mu.vercel.app/api/albums?link=${encodeURIComponent(item.url)}`);
-        const albumSongs = albumDetailsRes.data?.data?.songs || [];
+        const albumData = await api.getAlbum(item.url || item.id);
+        const albumSongs = albumData?.songs || [];
         songsToPlay = albumSongs.map(s => ({
           id: s.id,
           title: s.name,
           artist: s.artists?.primary?.[0]?.name || "Unknown Artist",
           album: s.album?.name || "Unknown Album",
-          image: s.image?.[2]?.url,
-          url: s.downloadUrl?.[4]?.url,
+          image: s.image?.[2]?.url || s.image?.[0]?.url,
+          url: s.downloadUrl?.[4]?.url || s.downloadUrl?.[0]?.url,
         }));
         songToStart = songsToPlay.length > 0 ? songsToPlay[0] : null;
       } else if (type === 'playlist') {
-        const playlistDetailsRes = await axios.get(`https://saavanapi-mu.vercel.app/api/playlists?link=${encodeURIComponent(item.url)}&limit=20`);
-        const playlistSongs = playlistDetailsRes.data?.data?.songs || [];
+        const playlistData = await api.getPlaylist(item.url || item.id, 50);
+        const playlistSongs = playlistData?.songs || [];
         songsToPlay = playlistSongs.map(s => ({
           id: s.id,
           title: s.name,
           artist: s.artists?.primary?.[0]?.name || "Unknown Artist",
           album: s.album?.name || "Unknown Album",
-          image: s.image?.[2]?.url,
-          url: s.downloadUrl?.[4]?.url,
+          image: s.image?.[2]?.url || s.image?.[0]?.url,
+          url: s.downloadUrl?.[4]?.url || s.downloadUrl?.[0]?.url,
         }));
         songToStart = songsToPlay.length > 0 ? songsToPlay[0] : null;
       } else if (type === 'artist') {
-        console.warn("Playing artist's songs is not directly supported.");
-        setError("Cannot play artist's songs directly. API limitation.");
-        setLoading(false);
-        return;
+        const artistData = await api.getArtist(item.url || item.id);
+        const artistSongs = artistData?.topSongs || artistData?.songs || [];
+        songsToPlay = artistSongs.map(s => ({
+          id: s.id,
+          title: s.name || s.title,
+          artist: s.artists?.primary?.[0]?.name || item.name || "Unknown Artist",
+          album: s.album?.name || "Artist Top Songs",
+          image: s.image?.[2]?.url || s.image?.[0]?.url,
+          url: s.downloadUrl?.[4]?.url || s.downloadUrl?.[0]?.url,
+        }));
+        songToStart = songsToPlay.length > 0 ? songsToPlay[0] : null;
       }
 
       if (songToStart && songsToPlay.length > 0) {
         setQueue(songsToPlay);
         playSong(songToStart);
-        // Add to history when a result is clicked/played
         if (searchQuery.trim()) {
-            addToSearchHistory(searchQuery.trim());
+          addToSearchHistory(searchQuery.trim());
         }
       } else {
         setError("No playable content found for this selection.");

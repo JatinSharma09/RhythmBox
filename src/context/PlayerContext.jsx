@@ -5,45 +5,88 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useContext,
 } from "react";
-import axios from "axios";
-import { AudioPlaybackStateContext } from './AudioPlaybackStateContext';
-import { useToast } from './ToastContext';
+import api from "../services/apiClient";
+import audioEngine from "../services/audioEngine";
+import { AudioPlaybackStateContext } from "./AudioPlaybackStateContext";
+import { useToast } from "./ToastContext";
 
-export const PlayerContext = createContext();
+export const PlayerContext = createContext(null);
+export const PlayerStateContext = createContext(null);
+export const PlayerDispatchContext = createContext(null);
+
+export const usePlayer = () => {
+  const context = useContext(PlayerContext);
+  if (!context) {
+    throw new Error("usePlayer must be used within a PlayerProvider");
+  }
+  return context;
+};
+
+export const usePlayerState = () => {
+  const context = useContext(PlayerStateContext);
+  if (!context) {
+    return useContext(PlayerContext);
+  }
+  return context;
+};
+
+export const usePlayerDispatch = () => {
+  const context = useContext(PlayerDispatchContext);
+  if (!context) {
+    return useContext(PlayerContext);
+  }
+  return context;
+};
+
 export const PlayerProvider = ({ children }) => {
-
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const [volume, setVolume] = useState(() => {
+  const [volume, setVolumeState] = useState(() => {
     const saved = localStorage.getItem("rhythmbox_volume");
     return saved ? parseFloat(saved) : 1;
   });
-  const [queue, setQueue] = useState([]);
-  const [currentSongIndex, setCurrentSongIndex] = useState(-1);
-  const [currentSong, setCurrentSong] = useState(
-    {
-      // Default song state
+  const [queue, setQueueState] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_queue");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [currentSongIndex, setCurrentSongIndex] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_queue_index");
+      return saved ? parseInt(saved, 10) : -1;
+    } catch {
+      return -1;
+    }
+  });
+  const [currentSong, setCurrentSong] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_current_song");
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Ignore
+    }
+    return {
       id: "",
       title: "",
       artist: "",
       album: "",
-      image: "null",
-      url: "null",
-    }
-  );
+      image: "",
+      url: "",
+    };
+  });
 
-  // Audio Playback State (frequently changing, provided via AudioPlaybackStateContext)
+  // Audio Playback Time State (for components using AudioPlaybackStateContext)
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
-  // Refs for direct DOM interaction (audio element and animation frame)
-  const audioRef = useRef(null);
-  const animationRef = useRef(null);
-
   // Home Page Data State
   const [songs, setSongs] = useState([]);
-  const [homePlaylists, setHomePlaylists] = useState([]); // Cached playlists
+  const [homePlaylists, setHomePlaylists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -52,33 +95,113 @@ export const PlayerProvider = ({ children }) => {
   });
   const [repeat, setRepeat] = useState(() => {
     const saved = localStorage.getItem("rhythmbox_repeat");
-    return saved ? parseInt(saved) : 0;
+    return saved ? parseInt(saved, 10) : 0;
   }); // 0: off, 1: all, 2: one
 
-  // --- User Data Persistence (History, Favorites, Playlists) ---
-  const [history, setHistory] = useState([]);
-  const [favorites, setFavorites] = useState([]);
-  const [playlists, setPlaylists] = useState([]);
-  const [searchHistory, setSearchHistory] = useState([]);
+  const [playbackSpeed, setPlaybackSpeedState] = useState(1);
+  const [crossfadeEnabled, setCrossfadeEnabledState] = useState(() => {
+    const saved = localStorage.getItem("rhythmbox_crossfade");
+    return saved !== null ? saved === "true" : true;
+  });
 
-  // Toast Hook
+  // --- User Data Persistence ---
+  const [history, setHistory] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_history");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_favorites");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [playlists, setPlaylists] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_playlists");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [searchHistory, setSearchHistory] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rhythmbox_search_history");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const { addToast } = useToast();
 
-  // Load data from localStorage on mount
+  // Reference for backward compatibility with components using audioRef.current
+  const audioRefProxy = useRef({
+    get currentTime() {
+      return audioEngine.activeAudio.currentTime;
+    },
+    set currentTime(val) {
+      audioEngine.seek(val);
+    },
+    get duration() {
+      return audioEngine.activeAudio.duration || 0;
+    },
+    get volume() {
+      return audioEngine.targetVolume;
+    },
+    set volume(val) {
+      audioEngine.setVolume(val);
+    },
+    get playbackRate() {
+      return audioEngine.playbackRate;
+    },
+    set playbackRate(val) {
+      audioEngine.setPlaybackRate(val);
+    },
+    play() {
+      return audioEngine.resume();
+    },
+    pause() {
+      audioEngine.pause();
+    },
+  });
+
+  // Keep audioEngine settings in sync with initial states
   useEffect(() => {
-    const savedHistory = localStorage.getItem("rhythmbox_history");
-    const savedFavorites = localStorage.getItem("rhythmbox_favorites");
-    const savedPlaylists = localStorage.getItem("rhythmbox_playlists");
-
-    if (savedHistory) setHistory(JSON.parse(savedHistory));
-    if (savedFavorites) setFavorites(JSON.parse(savedFavorites));
-    if (savedPlaylists) setPlaylists(JSON.parse(savedPlaylists));
-
-    const savedSearchHistory = localStorage.getItem("rhythmbox_search_history");
-    if (savedSearchHistory) setSearchHistory(JSON.parse(savedSearchHistory));
+    audioEngine.setVolume(volume);
+    audioEngine.setCrossfade(crossfadeEnabled, 2.0);
+    audioEngine.setPlaybackRate(playbackSpeed);
   }, []);
 
-  // Save Player State Persistence
+  // Subscribe to audioEngine time updates (throttled to 4Hz for React state, while audioEngine itself handles precise playback)
+  useEffect(() => {
+    let lastUpdate = 0;
+    const unsubscribe = audioEngine.subscribeTime(({ currentTime: time, duration: dur }) => {
+      const now = Date.now();
+      // Throttle React state updates to ~250ms to prevent high-frequency re-renders
+      if (now - lastUpdate > 250 || time === 0) {
+        lastUpdate = now;
+        setCurrentTime(time);
+        setDuration(dur);
+      }
+    });
+
+    const unsubscribeState = audioEngine.subscribeState(({ isPlaying: enginePlaying }) => {
+      setIsPlaying(enginePlaying);
+    });
+
+    return () => {
+      unsubscribe();
+      unsubscribeState();
+    };
+  }, []);
+
+  // Save persistence states
   useEffect(() => {
     localStorage.setItem("rhythmbox_volume", volume.toString());
   }, [volume]);
@@ -91,7 +214,10 @@ export const PlayerProvider = ({ children }) => {
     localStorage.setItem("rhythmbox_repeat", repeat.toString());
   }, [repeat]);
 
-  // Save data to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem("rhythmbox_crossfade", crossfadeEnabled.toString());
+  }, [crossfadeEnabled]);
+
   useEffect(() => {
     localStorage.setItem("rhythmbox_history", JSON.stringify(history));
   }, [history]);
@@ -108,17 +234,40 @@ export const PlayerProvider = ({ children }) => {
     localStorage.setItem("rhythmbox_search_history", JSON.stringify(searchHistory));
   }, [searchHistory]);
 
+  useEffect(() => {
+    if (queue && queue.length > 0) {
+      localStorage.setItem("rhythmbox_queue", JSON.stringify(queue.slice(0, 100)));
+      localStorage.setItem("rhythmbox_queue_index", currentSongIndex.toString());
+    }
+  }, [queue, currentSongIndex]);
+
+  useEffect(() => {
+    if (currentSong && currentSong.id) {
+      localStorage.setItem("rhythmbox_current_song", JSON.stringify(currentSong));
+    }
+  }, [currentSong]);
+
+  // Clean title helper
+  const cleanTitle = useCallback((title) => {
+    if (!title) return "";
+    let cleaned = String(title).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    cleaned = cleaned.replace(/\s*\(.*?\)\s*/g, " ").trim();
+    return cleaned;
+  }, []);
+
   const addToHistory = useCallback((song) => {
+    if (!song || !song.id) return;
     setHistory((prev) => {
-      const newHistory = [song, ...prev.filter((s) => s.id !== song.id)].slice(0, 50); // Keep last 50 songs
-      return newHistory;
+      const filtered = prev.filter((s) => s.id !== song.id);
+      return [song, ...filtered].slice(0, 50);
     });
   }, []);
 
   const toggleFavorite = useCallback((song) => {
+    if (!song || !song.id) return;
     setFavorites((prev) => {
-      const isFavorite = prev.some((s) => s.id === song.id);
-      if (isFavorite) {
+      const isFav = prev.some((s) => s.id === song.id);
+      if (isFav) {
         addToast("Removed from Favorites", "info");
         return prev.filter((s) => s.id !== song.id);
       } else {
@@ -129,20 +278,27 @@ export const PlayerProvider = ({ children }) => {
   }, [addToast]);
 
   const createPlaylist = useCallback((name) => {
+    const trimmed = name?.trim();
+    if (!trimmed) return;
     const newPlaylist = {
       id: Date.now().toString(),
-      name,
+      name: trimmed,
       songs: [],
     };
     setPlaylists((prev) => [...prev, newPlaylist]);
-    addToast(`Playlist "${name}" created`, "success");
+    addToast(`Playlist "${trimmed}" created`, "success");
   }, [addToast]);
 
   const addToPlaylist = useCallback((playlistId, song) => {
+    if (!song || !playlistId) return;
     setPlaylists((prev) =>
       prev.map((pl) => {
         if (pl.id === playlistId) {
-          // Check for duplicates if needed, or allow them
+          const exists = pl.songs.some((s) => s.id === song.id);
+          if (exists) {
+            addToast("Song already in playlist", "info");
+            return pl;
+          }
           return { ...pl, songs: [...pl.songs, song] };
         }
         return pl;
@@ -166,277 +322,184 @@ export const PlayerProvider = ({ children }) => {
   }, []);
 
   const addToSearchHistory = useCallback((query) => {
-    setSearchHistory((prev) => {
-      const newHistory = [query, ...prev.filter((q) => q !== query)].slice(0, 10); // Keep last 10 searches
-      return newHistory;
-    });
+    const trimmed = query?.trim();
+    if (!trimmed) return;
+    setSearchHistory((prev) => [trimmed, ...prev.filter((q) => q !== trimmed)].slice(0, 10));
   }, []);
 
   const removeFromSearchHistory = useCallback((query) => {
     setSearchHistory((prev) => prev.filter((q) => q !== query));
   }, []);
 
-  // Home Page Data State
-
-
-  // ... (existing state)
-
-  // Effect to fetch initial song data and playlists when the component mounts
+  // Initial Data Fetching via High-Performance API Client
   useEffect(() => {
-    const fetchHomeData = async () => {
+    let isMounted = true;
+
+    const loadHomeData = async () => {
       try {
         setLoading(true);
+        const [fetchedSongs, fetchedPlaylists] = await Promise.all([
+          api.getTrendingSongs(),
+          api.getFeaturedPlaylists(),
+        ]);
 
-        // 1. Fetch Trending Songs
-        const response = await axios.get(
-          "https://saavanapi-mu.vercel.app/api/playlists?link=https://www.jiosaavn.com/featured/trending-today/I3kvhipIy73uCJW60TJk1Q__&limit=50"
-        );
-        const fetchedSongs = response.data?.data.songs || [];
+        if (!isMounted) return;
+
         setSongs(fetchedSongs);
-        setQueue(fetchedSongs);
+        setHomePlaylists(fetchedPlaylists);
 
-        if (fetchedSongs.length > 0) {
-          const firstSong = {
-            id: fetchedSongs[0].id,
-            title: fetchedSongs[0].name,
-            artist: fetchedSongs[0].artists?.all?.[0]?.name || "Unknown Artist",
-            album: fetchedSongs[0].album?.name || "Unknown Album",
-            image: fetchedSongs[0].image?.[2]?.url,
-            url: fetchedSongs[0].downloadUrl?.[4]?.url,
-          };
-          setCurrentSong(firstSong);
-          setCurrentSongIndex(0);
-        }
-
-        // 2. Fetch Playlists (Cached)
-        const playlistNames = [
-          'most-searched-songs-hindi',
-          'monsoon',
-          'Top 50',
-          'viralnation',
-          'taaza-tunes',
-          'badshah',
-          'lets-play-arijit-singh-hindi',
-          'bhojpuri hits',
-          'bhakti',
-          'indie pop',
-          '90s',
-          '80s'
-        ];
-
-        const fetchedPlaylists = [];
-        for (const name of playlistNames) {
-          try {
-            const searchResponse = await axios.get(`https://saavanapi-mu.vercel.app/api/search?query=${encodeURIComponent(name)}`);
-            const playlistResult = searchResponse.data?.data?.playlists?.results?.[0];
-
-            if (playlistResult && playlistResult.url) {
-              const playlistContentResponse = await axios.get(`https://saavanapi-mu.vercel.app/api/playlists?link=${encodeURIComponent(playlistResult.url)}&limit=50`);
-              const fullPlaylistData = playlistContentResponse.data?.data;
-
-              if (fullPlaylistData) {
-                fetchedPlaylists.push({
-                  id: fullPlaylistData.id || playlistResult.id,
-                  name: fullPlaylistData.name || playlistResult.name,
-                  image: fullPlaylistData.image?.[2]?.url || fullPlaylistData.image?.[0]?.url || playlistResult.image?.[2]?.url,
-                  songs: fullPlaylistData.songs || [],
-                  songCount: fullPlaylistData.songCount || fullPlaylistData.songs?.length || 0,
-                  url: playlistResult.url,
-                });
-              }
-            }
-          } catch (err) {
-            console.error(`Error fetching playlist ${name}:`, err);
+        // If no queue saved from previous session, initialize with trending
+        if (queue.length === 0 && fetchedSongs.length > 0) {
+          setQueueState(fetchedSongs);
+          if (!currentSong.id) {
+            const first = fetchedSongs[0];
+            const normalized = {
+              id: first.id,
+              title: first.name,
+              artist: first.artists?.all?.[0]?.name || first.artists?.primary?.[0]?.name || "Unknown Artist",
+              album: first.album?.name || "Trending",
+              image: first.image?.[2]?.url || first.image?.[0]?.url,
+              url: first.downloadUrl?.[4]?.url || first.downloadUrl?.[0]?.url,
+            };
+            setCurrentSong(normalized);
+            setCurrentSongIndex(0);
           }
         }
-
-        const uniquePlaylists = Array.from(new Map(fetchedPlaylists.map(item => [item.id, item])).values());
-        setHomePlaylists(uniquePlaylists);
-
-        setLoading(false);
-      } catch (error) {
-        console.error("Failed to fetch home data:", error);
-        setError("Failed to fetch data");
-        setLoading(false);
+      } catch (err) {
+        if (isMounted) {
+          console.error("Failed to load home data:", err);
+          setError("Failed to load music data. Please check your connection.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchHomeData();
-  }, []); // Empty dependency array means this runs once on mount
-
-  // Callback to update the current playback time using requestAnimationFrame
-  const updateTime = useCallback(() => {
-    if (audioRef.current) {
-      setCurrentTime(audioRef.current.currentTime);
-      animationRef.current = requestAnimationFrame(updateTime);
-    }
-  }, []);
-
-  // Main effect to control audio playback based on isPlaying and currentSong
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    // Update audio source if the current song changes
-    if (currentSong.url && audio.src !== currentSong.url) {
-      audio.src = currentSong.url;
-      audio.load();
-      setCurrentTime(0);
-      setDuration(0);
-    }
-
-    if (isPlaying) {
-      audio.play().catch(err => console.error("Audio play failed:", err));
-      animationRef.current = requestAnimationFrame(updateTime);
-    } else {
-      audio.pause();
-      cancelAnimationFrame(animationRef.current);
-    }
+    loadHomeData();
 
     return () => {
-      cancelAnimationFrame(animationRef.current);
+      isMounted = false;
     };
-  }, [isPlaying, currentSong, updateTime]);
-
-  // Callback to toggle play/pause state
-  const togglePlayPause = useCallback(() => {
-    setIsPlaying((prev) => !prev);
   }, []);
 
-  // Callback to play a specific song, updating currentSong and setting isPlaying to true
-  // This function now also updates the currentSongIndex
-  const playSong = useCallback((song) => {
+  // Song playback action
+  const playSong = useCallback((song, options = {}) => {
+    if (!song || !song.url) return;
+
     setCurrentSong(song);
-    setIsPlaying(true);
+    addToHistory(song);
 
-    const foundIndex = queue.findIndex(qSong => qSong.id === song.id);
-    setCurrentSongIndex(foundIndex);
-    addToHistory(song); // Add to history
-  }, [queue, addToHistory]); // queue is a dependency because findIndex depends on it
-
-  // Callback for when audio metadata is loaded (e.g., duration becomes available)
-  const handleLoadedMetadata = useCallback(() => {
-    if (audioRef.current) {
-      setDuration(audioRef.current.duration);
+    // Find in queue
+    const index = queue.findIndex((q) => q.id === song.id);
+    if (index !== -1) {
+      setCurrentSongIndex(index);
     }
-  }, []);
 
-  // NEW: Function to play the next song in the queue
-  const playNextSong = useCallback(() => {
-    if (queue.length === 0) {
-      setIsPlaying(false);
-      setCurrentSongIndex(-1);
+    // Play through dual audio engine with gapless/crossfade support
+    audioEngine.playTrack(song, options);
+  }, [queue, addToHistory]);
+
+  const togglePlayPause = useCallback(() => {
+    if (!currentSong.url && queue.length > 0) {
+      // Start queue if none active
+      const nextIndex = currentSongIndex >= 0 ? currentSongIndex : 0;
+      const s = queue[nextIndex];
+      playSong({
+        id: s.id,
+        title: s.name || s.title,
+        artist: s.artists?.primary?.[0]?.name || s.artist || "Unknown Artist",
+        album: s.album?.name || s.album || "",
+        image: s.image?.[2]?.url || s.image,
+        url: s.downloadUrl?.[4]?.url || s.url,
+      });
       return;
     }
+    audioEngine.togglePlayPause();
+  }, [currentSong, queue, currentSongIndex, playSong]);
 
-    let nextIndex = currentSongIndex + 1;
+  // Next / Previous song resolution
+  const getNextTrackInfo = useCallback((direction = 1) => {
+    if (queue.length === 0) return null;
 
-    // Handle Shuffle
+    let nextIndex = currentSongIndex + direction;
+
     if (shuffle) {
       nextIndex = Math.floor(Math.random() * queue.length);
-    }
-
-    // Handle Repeat
-    if (repeat === 2) { // Repeat One
+    } else if (repeat === 2) {
+      // Repeat one
       nextIndex = currentSongIndex;
-      if (audioRef.current) {
-        audioRef.current.currentTime = 0;
-        audioRef.current.play();
-        return;
-      }
-    } else if (repeat === 1 && nextIndex >= queue.length) { // Repeat All
-      nextIndex = 0;
+    } else if (repeat === 1) {
+      // Repeat all
+      if (nextIndex >= queue.length) nextIndex = 0;
+      if (nextIndex < 0) nextIndex = queue.length - 1;
     }
 
-    if (nextIndex < queue.length) {
-      // Map the song from the queue to the expected SongData format
-      const nextSong = {
-        id: queue[nextIndex].id,
-        title: queue[nextIndex].name || queue[nextIndex].title, // Assuming 'name' is the title in queue
-        artist: queue[nextIndex].artists?.primary?.[0]?.name || queue[nextIndex].artists?.all?.[0]?.name || queue[nextIndex]?.artist || "Unknown Artist",
-        album: queue[nextIndex].album?.name || queue[nextIndex]?.album || "Unknown Album",
-        image: queue[nextIndex].image?.[2]?.url || queue[nextIndex]?.image,
-        url: queue[nextIndex].downloadUrl?.[4]?.url || queue[nextIndex]?.url,
+    if (nextIndex >= 0 && nextIndex < queue.length) {
+      const raw = queue[nextIndex];
+      return {
+        index: nextIndex,
+        song: {
+          id: raw.id,
+          title: raw.name || raw.title,
+          artist: raw.artists?.primary?.[0]?.name || raw.artists?.all?.[0]?.name || raw.artist || "Unknown Artist",
+          album: raw.album?.name || raw.album || "",
+          image: raw.image?.[2]?.url || raw.image?.[0]?.url || raw.image,
+          url: raw.downloadUrl?.[4]?.url || raw.downloadUrl?.[0]?.url || raw.url,
+        },
       };
-
-      fadeOut(() => {
-        playSong(nextSong); // Use playSong to handle setting currentSong and isPlaying
-        setCurrentSongIndex(nextIndex); // Explicitly update index
-        // fadeIn is handled in the main useEffect when isPlaying becomes true or song changes
-        setTimeout(fadeIn, 200); // Small delay to ensure new source is loaded
-      });
-    } else {
-      // End of queue: stop playback and reset index
-      setIsPlaying(false);
-      setCurrentTime(0); // Reset time
-      setCurrentSongIndex(-1); // No song currently selected
-
     }
-  }, [currentSongIndex, queue, playSong, setCurrentTime, shuffle, repeat]);
 
-  // NEW: Function to play the previous song in the queue
+    return null;
+  }, [queue, currentSongIndex, shuffle, repeat]);
+
+  const playNextSong = useCallback((withCrossfade = false) => {
+    const next = getNextTrackInfo(1);
+    if (next) {
+      setCurrentSongIndex(next.index);
+      playSong(next.song, { withCrossfade });
+    } else {
+      audioEngine.pause();
+      setIsPlaying(false);
+    }
+  }, [getNextTrackInfo, playSong]);
+
   const playPreviousSong = useCallback(() => {
-    if (queue.length === 0) {
-      setIsPlaying(false);
-      setCurrentSongIndex(-1);
-      return;
-    }
-
-    let prevIndex = currentSongIndex - 1;
-
-    if (repeat === 1 && prevIndex < 0) {
-      prevIndex = queue.length - 1;
-    }
-
-    if (prevIndex >= 0) {
-      // Map the song from the queue to the expected SongData format
-      const prevSong = {
-        id: queue[prevIndex].id,
-        title: queue[prevIndex].name,
-        artist: queue[prevIndex].artists?.primary?.[0]?.name || queue[prevIndex].artists?.all?.[0]?.name || "Unknown Artist",
-        album: queue[prevIndex].album?.name || "Unknown Album",
-        image: queue[prevIndex].image?.[2]?.url,
-        url: queue[prevIndex].downloadUrl?.[4]?.url,
-      };
-
-      fadeOut(() => {
-        playSong(prevSong); // Use playSong to handle setting currentSong and isPlaying
-        setCurrentSongIndex(prevIndex); // Explicitly update index
-        setTimeout(fadeIn, 200);
-      });
+    const prev = getNextTrackInfo(-1);
+    if (prev) {
+      setCurrentSongIndex(prev.index);
+      playSong(prev.song);
     } else {
-      // Beginning of queue: stop playback and reset index
+      audioEngine.pause();
       setIsPlaying(false);
-      setCurrentTime(0); // Reset time
-      setCurrentSongIndex(-1); // No song currently selected
     }
-  }, [currentSongIndex, queue, playSong, setCurrentTime, repeat]);
+  }, [getNextTrackInfo, playSong]);
 
-  // Callback for when the current song finishes playing
-  // Now automatically plays the next song
-  const handleEnded = useCallback(() => {
-    playNextSong(); // Call playNextSong when current song ends
-  }, [playNextSong]); // playNextSong is a dependency
+  // Preload next track whenever current song or queue changes
+  useEffect(() => {
+    const next = getNextTrackInfo(1);
+    if (next && next.song) {
+      audioEngine.preloadNextTrack(next.song);
+      api.prefetchNextTrack(next.song);
+    }
+  }, [currentSong, queue, getNextTrackInfo]);
 
-  // Callback to clean up song titles (e.g., remove parenthesized content)
-  const cleanTitle = useCallback((title) => {
-    if (!title) return "";
-    let cleanedTitle = String(title).replace(/&quot;/g, '"');
-    cleanedTitle = cleanedTitle.replace(/\s*\(.*?\)\s*/g, "").trim();
-    return cleanedTitle;
-  }, []);
+  // Set audio engine callbacks
+  useEffect(() => {
+    audioEngine.onEndedCallback = (shouldCrossfade) => {
+      playNextSong(shouldCrossfade);
+    };
 
-  const addToQueue = useCallback((song) => {
-    setQueue((prev) => [...prev, song]);
-    addToast("Added to queue", "success");
-  }, [addToast]);
+    audioEngine.onErrorCallback = () => {
+      addToast("Playback error on current track. Skipping...", "error");
+      playNextSong(false);
+    };
+  }, [playNextSong, addToast]);
 
-  const removeFromQueue = useCallback((index) => {
-    setQueue((prev) => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const reorderQueue = useCallback((newQueue) => {
-    setQueue(newQueue);
+  const setVolume = useCallback((val) => {
+    setVolumeState(val);
+    audioEngine.setVolume(val);
   }, []);
 
   const toggleShuffle = useCallback(() => {
@@ -447,273 +510,232 @@ export const PlayerProvider = ({ children }) => {
     setRepeat((prev) => (prev + 1) % 3);
   }, []);
 
-  // --- Playback Speed ---
-  const [playbackSpeed, setPlaybackSpeed] = useState(1);
-
   const changePlaybackSpeed = useCallback((speed) => {
-    setPlaybackSpeed(speed);
-    if (audioRef.current) {
-      audioRef.current.playbackRate = speed;
-    }
+    setPlaybackSpeedState(speed);
+    audioEngine.setPlaybackRate(speed);
   }, []);
 
-  // Ensure playback speed is applied when audio element updates or song changes
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackSpeed;
-    }
-  }, [currentSong, playbackSpeed]);
+  const setCrossfadeEnabled = useCallback((enabled) => {
+    setCrossfadeEnabledState(enabled);
+    audioEngine.setCrossfade(enabled, 2.0);
+  }, []);
 
-  // --- Crossfade Logic ---
-  const [crossfadeEnabled, setCrossfadeEnabled] = useState(true);
-  const CROSSFADE_DURATION = 1000; // 1 second
+  const setQueue = useCallback((newQueue) => {
+    setQueueState(newQueue);
+  }, []);
 
-  const fadeOut = (callback) => {
-    if (!crossfadeEnabled || !audioRef.current) {
-      callback();
-      return;
-    }
+  const addToQueue = useCallback((song) => {
+    setQueueState((prev) => [...prev, song]);
+    addToast("Added to queue", "success");
+  }, [addToast]);
 
-    const audio = audioRef.current;
-    const originalVolume = volume;
-    const step = originalVolume / (CROSSFADE_DURATION / 50);
+  const removeFromQueue = useCallback((index) => {
+    setQueueState((prev) => prev.filter((_, i) => i !== index));
+  }, []);
 
-    const fadeInterval = setInterval(() => {
-      if (audio.volume > step) {
-        audio.volume -= step;
-      } else {
-        audio.volume = 0;
-        clearInterval(fadeInterval);
-        callback();
-      }
-    }, 50);
-  };
-
-  const fadeIn = () => {
-    if (!crossfadeEnabled || !audioRef.current) return;
-
-    const audio = audioRef.current;
-    const targetVolume = volume;
-    audio.volume = 0;
-    const step = targetVolume / (CROSSFADE_DURATION / 50);
-
-    const fadeInterval = setInterval(() => {
-      if (audio.volume < targetVolume - step) {
-        audio.volume += step;
-      } else {
-        audio.volume = targetVolume;
-        clearInterval(fadeInterval);
-      }
-    }, 50);
-  };
+  const reorderQueue = useCallback((newQueue) => {
+    setQueueState(newQueue);
+  }, []);
 
   // --- Media Session API Integration ---
   useEffect(() => {
-    if ('mediaSession' in navigator) {
-      // 1. Update Metadata when currentSong changes
-      if (currentSong.id) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: cleanTitle(currentSong.title),
-          artist: currentSong.artist,
-          album: currentSong.album,
-          artwork: [
-            { src: currentSong.image || 'https://placehold.co/512x512/333333/FFFFFF?text=No+Art', sizes: '512x512', type: 'image/jpeg' },
-          ]
-        });
-      } else {
-        navigator.mediaSession.metadata = null;
-      }
+    if ("mediaSession" in navigator && currentSong.id) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: cleanTitle(currentSong.title),
+        artist: currentSong.artist || "Unknown Artist",
+        album: currentSong.album || "RhythmBox",
+        artwork: [
+          { src: currentSong.image || "/pwa-192x192.png", sizes: "96x96", type: "image/jpeg" },
+          { src: currentSong.image || "/pwa-512x512.png", sizes: "512x512", type: "image/jpeg" },
+        ],
+      });
 
-      // 2. Update Playback State when isPlaying changes
-      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
 
-      // 3. Set Action Handlers (only set once, they persist)
       const actionHandlers = [
-        ['play', togglePlayPause],
-        ['pause', togglePlayPause],
-        ['previoustrack', playPreviousSong],
-        ['nexttrack', playNextSong],
-        ['stop', () => {
+        ["play", togglePlayPause],
+        ["pause", togglePlayPause],
+        ["previoustrack", playPreviousSong],
+        ["nexttrack", playNextSong],
+        ["seekforward", () => audioEngine.seek(audioEngine.currentTime + 10)],
+        ["seekbackward", () => audioEngine.seek(audioEngine.currentTime - 10)],
+        ["seekto", (details) => {
+          if (details.seekTime !== undefined) audioEngine.seek(details.seekTime);
+        }],
+        ["stop", () => {
+          audioEngine.pause();
           setIsPlaying(false);
-          audioRef.current.pause();
-          audioRef.current.currentTime = 0;
         }],
       ];
 
       actionHandlers.forEach(([action, handler]) => {
         try {
           navigator.mediaSession.setActionHandler(action, handler);
-        } catch (error) {
-          console.warn(`Media Session API action "${action}" is not supported.`);
+        } catch {
+          // Unsupported actions safely caught
         }
       });
-
-      // Clean up on component unmount
-      return () => {
-        if ('mediaSession' in navigator) {
-          actionHandlers.forEach(([action]) => {
-            try {
-              navigator.mediaSession.setActionHandler(action, null);
-            } catch (e) { /* ignore */ }
-          });
-          navigator.mediaSession.metadata = null;
-          navigator.mediaSession.playbackState = 'none';
-        }
-      };
     }
   }, [currentSong, isPlaying, togglePlayPause, playNextSong, playPreviousSong, cleanTitle]);
 
-  // --- Global Keyboard Shortcuts ---
+  // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Ignore if user is typing in an input or textarea
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
 
       switch (e.code) {
-        case 'Space':
-          e.preventDefault(); // Prevent scrolling
+        case "Space":
+          e.preventDefault();
           togglePlayPause();
           break;
-        case 'ArrowRight':
+        case "ArrowRight":
           if (e.ctrlKey || e.metaKey) {
             playNextSong();
           } else {
-            if (audioRef.current) audioRef.current.currentTime += 5;
+            audioEngine.seek(audioEngine.currentTime + 5);
           }
           break;
-        case 'ArrowLeft':
+        case "ArrowLeft":
           if (e.ctrlKey || e.metaKey) {
             playPreviousSong();
           } else {
-            if (audioRef.current) audioRef.current.currentTime -= 5;
+            audioEngine.seek(audioEngine.currentTime - 5);
           }
           break;
-        case 'ArrowUp':
-          e.preventDefault(); // Prevent scrolling
-          setVolume(prev => Math.min(prev + 0.1, 1));
+        case "ArrowUp":
+          e.preventDefault();
+          setVolume(Math.min(volume + 0.1, 1));
           break;
-        case 'ArrowDown':
-          e.preventDefault(); // Prevent scrolling
-          setVolume(prev => Math.max(prev - 0.1, 0));
+        case "ArrowDown":
+          e.preventDefault();
+          setVolume(Math.max(volume - 0.1, 0));
           break;
-        case 'KeyM':
-          setVolume(prev => (prev > 0 ? 0 : 1));
+        case "KeyM":
+          setVolume(volume > 0 ? 0 : 1);
           break;
         default:
           break;
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlayPause, playNextSong, playPreviousSong]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [togglePlayPause, playNextSong, playPreviousSong, volume, setVolume]);
 
-  // Memoized value for the main PlayerContext.
-  const mainPlayerContextValue = useMemo(() => ({
+  // Memoized State Context (re-renders only when player properties change, NOT on animation frames)
+  const stateValue = useMemo(() => ({
     isPlaying,
     isFullScreen,
-    setIsFullScreen,
     volume,
-    setVolume,
-    audioRef,
     currentSong,
-    currentSongIndex, // Expose currentSongIndex
-    songs,
-    homePlaylists, // Expose cached playlists
-    loading,
-    error,
-    queue,
-    setQueue,
-    togglePlayPause,
-    playSong,
-    playNextSong,     // Expose next song function
-    playPreviousSong, // Expose previous song function
-    cleanTitle,
-    shuffle,
-    repeat,
-    addToQueue,
-    removeFromQueue,
-    reorderQueue,
-    toggleShuffle,
-    toggleRepeat,
-    playbackSpeed,
-    changePlaybackSpeed,
-    crossfadeEnabled,
-    setCrossfadeEnabled,
-    history,
-    addToHistory,
-    favorites,
-    toggleFavorite,
-    playlists,
-    createPlaylist,
-    addToPlaylist,
-    removeFromPlaylist,
-    deletePlaylist,
-    searchHistory,
-    addToSearchHistory,
-    removeFromSearchHistory,
-  }), [
-    isPlaying,
-    isFullScreen,
-    setIsFullScreen,
-    volume,
-    setVolume,
-    currentSong,
-    currentSongIndex, // Dependency
+    currentSongIndex,
     songs,
     homePlaylists,
     loading,
     error,
     queue,
-    setQueue,
+    shuffle,
+    repeat,
+    playbackSpeed,
+    crossfadeEnabled,
+    history,
+    favorites,
+    playlists,
+    searchHistory,
+  }), [
+    isPlaying,
+    isFullScreen,
+    volume,
+    currentSong,
+    currentSongIndex,
+    songs,
+    homePlaylists,
+    loading,
+    error,
+    queue,
+    shuffle,
+    repeat,
+    playbackSpeed,
+    crossfadeEnabled,
+    history,
+    favorites,
+    playlists,
+    searchHistory,
+  ]);
+
+  // Memoized Dispatch Context (stable callbacks)
+  const dispatchValue = useMemo(() => ({
+    setIsFullScreen,
+    setVolume,
     togglePlayPause,
     playSong,
     playNextSong,
     playPreviousSong,
     cleanTitle,
-    shuffle,
-    repeat,
+    setQueue,
     addToQueue,
     removeFromQueue,
     reorderQueue,
     toggleShuffle,
     toggleRepeat,
-    playbackSpeed,
     changePlaybackSpeed,
-    crossfadeEnabled,
     setCrossfadeEnabled,
-    history,
     addToHistory,
-    favorites,
     toggleFavorite,
-    playlists,
     createPlaylist,
     addToPlaylist,
     removeFromPlaylist,
     deletePlaylist,
-    searchHistory,
+    addToSearchHistory,
+    removeFromSearchHistory,
+    audioRef: audioRefProxy,
+  }), [
+    setIsFullScreen,
+    setVolume,
+    togglePlayPause,
+    playSong,
+    playNextSong,
+    playPreviousSong,
+    cleanTitle,
+    setQueue,
+    addToQueue,
+    removeFromQueue,
+    reorderQueue,
+    toggleShuffle,
+    toggleRepeat,
+    changePlaybackSpeed,
+    setCrossfadeEnabled,
+    addToHistory,
+    toggleFavorite,
+    createPlaylist,
+    addToPlaylist,
+    removeFromPlaylist,
+    deletePlaylist,
     addToSearchHistory,
     removeFromSearchHistory,
   ]);
 
-  // Memoized value for the AudioPlaybackStateContext.
-  const playbackStateContextValue = useMemo(() => ({
+  // Unified backward compatible value
+  const unifiedValue = useMemo(() => ({
+    ...stateValue,
+    ...dispatchValue,
+  }), [stateValue, dispatchValue]);
+
+  const playbackStateValue = useMemo(() => ({
     currentTime,
     duration,
   }), [currentTime, duration]);
 
   return (
-    <PlayerContext.Provider value={mainPlayerContextValue}>
-      <AudioPlaybackStateContext.Provider value={playbackStateContextValue}>
-        {children}
-        <audio
-          ref={audioRef}
-          onLoadedMetadata={handleLoadedMetadata}
-          onTimeUpdate={updateTime}
-          onEnded={handleEnded}
-        />
-      </AudioPlaybackStateContext.Provider>
-    </PlayerContext.Provider>
+    <PlayerStateContext.Provider value={stateValue}>
+      <PlayerDispatchContext.Provider value={dispatchValue}>
+        <PlayerContext.Provider value={unifiedValue}>
+          <AudioPlaybackStateContext.Provider value={playbackStateValue}>
+            {children}
+          </AudioPlaybackStateContext.Provider>
+        </PlayerContext.Provider>
+      </PlayerDispatchContext.Provider>
+    </PlayerStateContext.Provider>
   );
 };
 
