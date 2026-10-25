@@ -2,20 +2,29 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import audioEngine from '../services/audioEngine';
 import useLyrics from '../hooks/useLyrics';
 import { activeLineIndex, isRtlText } from '../services/lyrics/parser';
+import { AVAILABLE_PROVIDERS } from '../services/lyricsProviders';
 import {
   MdOutlineLyrics,
   MdRefresh,
   MdFileUpload,
-  MdSettings,
   MdClose,
   MdTune,
   MdSync,
   MdMusicNote,
-  MdCheck,
 } from 'react-icons/md';
 
-const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
-  const { status, lyrics, error, isLoading, showSpinner, refresh, setCustomLyrics } = useLyrics(currentSong);
+const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
+  const {
+    status,
+    lyrics,
+    error,
+    isLoading,
+    showSpinner,
+    preferredProvider,
+    changeProvider,
+    refresh,
+    setCustomLyrics,
+  } = useLyrics(currentSong);
 
   // Settings with localStorage persistence
   const [fontScale, setFontScale] = useState(() => {
@@ -47,20 +56,23 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
 
   // UI state
   const [currentLineIndex, setCurrentLineIndex] = useState(-1);
+  const [hoveredLineIndex, setHoveredLineIndex] = useState(-1);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
   const [showControls, setShowControls] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [pastedText, setPastedText] = useState('');
 
-  // Refs for zero-rerender RAF audio loop
+  // Refs for zero-rerender RAF audio loop and click-outside handling
   const containerRef = useRef(null);
   const lineElementsRef = useRef(new Map());
   const activeLineIndexRef = useRef(-1);
   const userScrollTimeoutRef = useRef(null);
-  const autoHideControlsTimeoutRef = useRef(null);
   const rafIdRef = useRef(null);
   const syncOffsetRef = useRef(syncOffsetMs);
   syncOffsetRef.current = syncOffsetMs;
+
+  const settingsMenuRef = useRef(null);
+  const settingsBtnRef = useRef(null);
 
   // Reduced motion preference
   const prefersReducedMotion = useMemo(() => {
@@ -70,7 +82,7 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
 
   // Save settings
   const handleScaleChange = (scale) => {
-    const val = Math.max(0.8, Math.min(1.6, scale));
+    const val = Math.max(0.75, Math.min(1.6, scale));
     setFontScale(val);
     try {
       localStorage.setItem('rhythmbox_lyrics_scale', val.toString());
@@ -101,11 +113,32 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
     });
   };
 
+  // Close popup when clicking outside
+  useEffect(() => {
+    if (!showControls) return;
+
+    const handleClickOutside = (e) => {
+      if (
+        settingsMenuRef.current &&
+        !settingsMenuRef.current.contains(e.target) &&
+        settingsBtnRef.current &&
+        !settingsBtnRef.current.contains(e.target)
+      ) {
+        setShowControls(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
+  }, [showControls]);
+
   // Close on Esc key
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (showUploadModal) {
+        if (showControls) {
+          setShowControls(false);
+        } else if (showUploadModal) {
           setShowUploadModal(false);
         } else if (onClose) {
           onClose();
@@ -114,40 +147,24 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, showUploadModal]);
-
-  // Floating controls auto-hide after 5s of inactivity
-  const pingControlsActivity = useCallback(() => {
-    setShowControls(true);
-    if (autoHideControlsTimeoutRef.current) {
-      clearTimeout(autoHideControlsTimeoutRef.current);
-    }
-    autoHideControlsTimeoutRef.current = setTimeout(() => {
-      setShowControls(false);
-    }, 5000);
-  }, []);
+  }, [showControls, showUploadModal, onClose]);
 
   // Manual scroll override with 4s pause
   const handleUserScroll = useCallback(() => {
     setIsUserScrolling(true);
-    pingControlsActivity();
     if (userScrollTimeoutRef.current) {
       clearTimeout(userScrollTimeoutRef.current);
     }
     userScrollTimeoutRef.current = setTimeout(() => {
       setIsUserScrolling(false);
     }, 4000);
-  }, [pingControlsActivity]);
+  }, []);
 
-  // Smooth scroll active line into view
-  const scrollToActiveLine = useCallback((index) => {
-    if (index < 0) return;
-    const el = lineElementsRef.current.get(index);
-    if (el && containerRef.current) {
-      const container = containerRef.current;
-      const elRect = el.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-      // Keep slightly above center (approx 40% from top)
+  // Smooth scroll container to active line
+  const scrollToActiveLine = useCallback((idx) => {
+    const container = containerRef.current;
+    const el = lineElementsRef.current.get(idx);
+    if (container && el) {
       const targetY = el.offsetTop - container.offsetTop - container.clientHeight * 0.38 + el.clientHeight / 2;
       container.scrollTo({
         top: Math.max(0, targetY),
@@ -271,40 +288,36 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
   }, [lyrics?.lines, currentLineIndex]);
 
   return (
-    <div
-      onMouseMove={pingControlsActivity}
-      onTouchStart={pingControlsActivity}
-      className="relative flex-1 flex flex-col h-full overflow-hidden bg-black/40 md:bg-white/[0.02] border border-white/10 rounded-2xl backdrop-blur-2xl select-none"
-    >
+    <div className={`relative flex-1 flex flex-col h-full overflow-hidden select-none ${isCompact ? 'px-2' : ''}`}>
       {/* Top Header Bar */}
-      <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-black/30">
-        <div className="flex items-center gap-2.5">
-          <MdOutlineLyrics className="text-primary h-5 w-5" />
-          <span className="text-sm font-bold text-white tracking-wide font-display">Lyrics</span>
+      <div className={`flex items-center justify-between pb-3 pt-1 border-b border-white/5 ${isCompact ? 'px-2' : 'px-4 md:px-8'}`}>
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <MdOutlineLyrics className="text-primary h-4 w-4 md:h-5 md:w-5 flex-shrink-0" />
+          <span className="text-xs md:text-sm font-bold text-white tracking-wide font-display">Lyrics</span>
           {lyrics?.isSynced && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary/20 text-primary border border-primary/30">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/15 text-primary border border-primary/25">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               Synced {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
           {lyrics?.isInstrumental && (
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
               Instrumental
             </span>
           )}
           {lyrics && !lyrics.isSynced && !lyrics.isInstrumental && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 text-gray-300">
-              Plain Text
+              Plain Text {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 relative">
           <button
             onClick={() => refresh()}
             className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors"
-            title="Refresh lyrics (bypass cache)"
+            title="Refresh lyrics"
             aria-label="Refresh lyrics"
           >
             <MdRefresh className="h-4 w-4" />
@@ -312,21 +325,137 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
           <button
             onClick={() => setShowUploadModal(true)}
             className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors"
-            title="Upload .lrc file or paste lyrics"
+            title="Upload custom .lrc or paste text"
             aria-label="Upload custom lyrics"
           >
             <MdFileUpload className="h-4 w-4" />
           </button>
           <button
-            onClick={() => setShowControls((prev) => !prev)}
+            ref={settingsBtnRef}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowControls((prev) => !prev);
+            }}
             className={`p-1.5 rounded-lg transition-colors ${
               showControls ? 'bg-primary/20 text-primary' : 'bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white'
             }`}
-            title="Lyrics settings"
+            title="Lyrics settings & provider"
             aria-label="Toggle settings"
           >
             <MdTune className="h-4 w-4" />
           </button>
+
+          {/* Settings Pop-up Modal */}
+          {showControls && (
+            <div
+              ref={settingsMenuRef}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-10 right-0 z-50 w-72 md:w-80 p-4 rounded-2xl bg-[#141416]/98 border border-white/15 backdrop-blur-3xl shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <span className="text-xs font-bold text-white uppercase tracking-wider">Lyrics Settings</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowControls(false);
+                  }}
+                  className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+                  aria-label="Close settings"
+                >
+                  <MdClose size={18} />
+                </button>
+              </div>
+
+              {/* Lyrics Provider Selector */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-gray-300">
+                  <span>Lyrics Provider</span>
+                  {lyrics?.source && (
+                    <span className="text-[10px] text-primary font-mono">Active: {lyrics.source}</span>
+                  )}
+                </div>
+                <select
+                  value={preferredProvider}
+                  onChange={(e) => changeProvider(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-black/60 border border-white/15 text-xs text-white focus:outline-none focus:border-primary cursor-pointer font-sans"
+                >
+                  {AVAILABLE_PROVIDERS.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-[#18181B] text-white">
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-gray-400">
+                  Select a provider or leave on "Auto" for optimal syllable and word synchronization.
+                </p>
+              </div>
+
+              {/* Font Size Slider */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-gray-300">
+                  <span>Text Size</span>
+                  <span className="font-semibold text-primary">{Math.round(fontScale * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.75"
+                  max="1.6"
+                  step="0.05"
+                  value={fontScale}
+                  onChange={(e) => handleScaleChange(parseFloat(e.target.value))}
+                  className="w-full accent-primary h-1.5 bg-white/10 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              {/* Sync Offset Slider */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-gray-300">
+                  <span>Sync Offset</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-primary">
+                      {syncOffsetMs > 0 ? `+${syncOffsetMs}` : syncOffsetMs} ms
+                    </span>
+                    {syncOffsetMs !== 0 && (
+                      <button
+                        onClick={() => handleOffsetChange(0)}
+                        className="text-[10px] text-gray-400 hover:text-white underline"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min="-10000"
+                  max="10000"
+                  step="50"
+                  value={syncOffsetMs}
+                  onChange={(e) => handleOffsetChange(parseInt(e.target.value, 10))}
+                  className="w-full accent-primary h-1.5 bg-white/10 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              {/* Word-by-Word Toggle */}
+              <div className="flex items-center justify-between text-xs text-gray-300 pt-1">
+                <span>Word-by-Word Fill</span>
+                <button
+                  type="button"
+                  onClick={toggleWordByWord}
+                  className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors ${
+                    wordByWordMode ? 'bg-primary' : 'bg-white/20'
+                  }`}
+                >
+                  <div
+                    className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                      wordByWordMode ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -335,10 +464,10 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
         ref={containerRef}
         onWheel={handleUserScroll}
         onTouchMove={handleUserScroll}
-        className="flex-1 overflow-y-auto px-6 py-20 custom-scrollbar relative"
+        className={`flex-1 overflow-y-auto py-14 custom-scrollbar relative ${isCompact ? 'px-3' : 'px-4 md:px-8'}`}
         style={{ fontSize: `${fontScale}rem` }}
       >
-        {/* Loading Spinner State (>400ms delay) */}
+        {/* Loading Spinner State */}
         {isLoading && showSpinner && (
           <div className="flex flex-col items-center justify-center h-full py-16 space-y-4">
             <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
@@ -407,16 +536,18 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
 
         {/* Synchronized Lyrics List */}
         {lyrics?.isSynced && lyrics.lines && lyrics.lines.length > 0 && (
-          <div className="space-y-6 pb-24 text-center md:text-left transition-all duration-300">
+          <div className={`space-y-6 pb-24 ${isCompact ? 'text-center' : 'text-center md:text-left'} transition-all duration-300`}>
             {linesToRender.map(({ line, idx }) => {
               const isActive = idx === currentLineIndex;
-              const isPast = currentLineIndex >= 0 && idx < currentLineIndex;
-              const distance = Math.abs(idx - currentLineIndex);
+              const isHovered = idx === hoveredLineIndex;
 
-              // Upcoming lines blur grows with distance (unless reduced motion preferred)
+              // REDUCED BLUR: Inactive lines have a subtle gentle blur (1.2px)
+              // Active line or hovered line is COMPLETELY unblurred (0px)!
               let blurPx = 0;
-              if (!prefersReducedMotion && !isActive && !isPast && distance > 1) {
-                blurPx = Math.min(distance * 0.8, 3.5);
+              if (!isActive && !isHovered) {
+                if (!prefersReducedMotion) {
+                  blurPx = 1.2;
+                }
               }
 
               const isRtl = isRtlText(line.text);
@@ -429,18 +560,23 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
                     else lineElementsRef.current.delete(idx);
                   }}
                   onClick={() => handleLineClick(line.timeMs)}
+                  onMouseEnter={() => setHoveredLineIndex(idx)}
+                  onMouseLeave={() => setHoveredLineIndex(-1)}
                   dir={isRtl ? 'rtl' : 'ltr'}
                   style={{
+                    fontSize: `${((isActive ? (isCompact ? 1.25 : 1.75) : (isCompact ? 0.95 : 1.2)) * fontScale).toFixed(2)}rem`,
+                    lineHeight: 1.35,
                     filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
+                    transition: 'filter 0.2s ease, opacity 0.2s ease, transform 0.2s ease, font-size 0.15s ease',
                   }}
-                  className={`cursor-pointer transition-all duration-300 leading-snug select-none ${
-                    line.isBackground ? 'text-xs md:text-sm italic opacity-75' : ''
+                  className={`cursor-pointer transition-all duration-200 select-none py-1.5 md:py-2.5 ${
+                    line.isBackground ? 'italic' : ''
                   } ${
                     isActive
-                      ? 'text-white font-extrabold scale-[1.04] origin-left drop-shadow-[0_0_24px_rgba(255,255,255,0.4)]'
-                      : isPast
-                      ? 'text-white/60 hover:text-white/90'
-                      : 'text-white/30 hover:text-white/70'
+                      ? 'text-white font-extrabold scale-[1.02] origin-left opacity-100 drop-shadow-[0_0_24px_rgba(255,255,255,0.45)]'
+                      : isHovered
+                      ? 'text-white font-bold opacity-100 scale-[1.01]'
+                      : 'text-white/60 opacity-60'
                   }`}
                 >
                   {/* Word-by-Word Mode with Progressive Background Gradient Clip */}
@@ -475,9 +611,13 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
 
         {/* Plain Text Lyrics Fallback */}
         {!lyrics?.isSynced && lyrics?.plainLyrics && (
-          <div className="space-y-4 pb-20 text-center md:text-left text-gray-300 leading-relaxed font-sans">
+          <div className={`space-y-4 pb-20 ${isCompact ? 'text-center' : 'text-center md:text-left'} text-gray-300 leading-relaxed font-sans`}>
             {lyrics.plainLyrics.split(/\r?\n/).map((line, pIdx) => (
-              <p key={pIdx} className="hover:text-white transition-colors">
+              <p
+                key={pIdx}
+                style={{ fontSize: `${(1.15 * fontScale).toFixed(2)}rem` }}
+                className="hover:text-white transition-colors"
+              >
                 {line || <br />}
               </p>
             ))}
@@ -501,97 +641,26 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
         </div>
       )}
 
-      {/* Floating Settings Panel (Auto-hides after 5s) */}
-      {showControls && (
-        <div className="absolute top-14 right-4 z-30 w-72 p-4 rounded-2xl bg-[#141416]/95 border border-white/15 backdrop-blur-2xl shadow-2xl space-y-4">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <span className="text-xs font-bold text-white uppercase tracking-wider">Lyrics Settings</span>
-            <button
-              onClick={() => setShowControls(false)}
-              className="text-gray-400 hover:text-white p-1"
-            >
-              <MdClose size={16} />
-            </button>
-          </div>
-
-          {/* Font Size Slider (0.8x - 1.6x) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-gray-300">
-              <span>Text Size</span>
-              <span className="font-semibold text-primary">{Math.round(fontScale * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min="0.8"
-              max="1.6"
-              step="0.05"
-              value={fontScale}
-              onChange={(e) => handleScaleChange(parseFloat(e.target.value))}
-              className="w-full accent-primary h-1.5 bg-white/10 rounded-lg cursor-pointer"
-            />
-          </div>
-
-          {/* Sync Offset Slider (-10000ms to +10000ms in 50ms steps) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-gray-300">
-              <span>Sync Offset</span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-primary">
-                  {syncOffsetMs > 0 ? `+${syncOffsetMs}` : syncOffsetMs} ms
-                </span>
-                {syncOffsetMs !== 0 && (
-                  <button
-                    onClick={() => handleOffsetChange(0)}
-                    className="text-[10px] text-gray-400 hover:text-white underline"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-            </div>
-            <input
-              type="range"
-              min="-10000"
-              max="10000"
-              step="50"
-              value={syncOffsetMs}
-              onChange={(e) => handleOffsetChange(parseInt(e.target.value, 10))}
-              className="w-full accent-primary h-1.5 bg-white/10 rounded-lg cursor-pointer"
-            />
-          </div>
-
-          {/* Word-by-Word Toggle */}
-          <div className="flex items-center justify-between text-xs text-gray-300 pt-1">
-            <span>Word-by-Word Fill</span>
-            <button
-              onClick={toggleWordByWord}
-              className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors ${
-                wordByWordMode ? 'bg-primary' : 'bg-white/20'
-              }`}
-            >
-              <div
-                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                  wordByWordMode ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Upload .lrc / Paste Lyrics Modal */}
+      {/* Upload/Paste Custom Lyrics Modal */}
       {showUploadModal && (
-        <div className="absolute inset-0 z-40 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#1C1C1F] border border-white/15 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
+        <div
+          onClick={() => setShowUploadModal(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#18181B] border border-white/10 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <MdFileUpload className="text-primary" /> Custom Lyrics
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <MdFileUpload className="text-primary h-5 w-5" />
+                Add Custom Lyrics
               </h3>
               <button
                 onClick={() => setShowUploadModal(false)}
-                className="text-gray-400 hover:text-white"
+                className="text-gray-400 hover:text-white p-1 rounded-lg"
               >
-                <MdClose size={20} />
+                <MdClose size={18} />
               </button>
             </div>
 
@@ -602,7 +671,7 @@ const LyricsPanel = ({ currentSong, onClose, _isOpen = true }) => {
                 type="file"
                 accept=".lrc,.txt"
                 onChange={handleFileUpload}
-                className="w-full text-xs text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-black hover:file:bg-green-400 cursor-pointer"
+                className="w-full text-xs text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/15 file:cursor-pointer cursor-pointer"
               />
             </div>
 

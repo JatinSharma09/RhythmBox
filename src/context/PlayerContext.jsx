@@ -480,7 +480,7 @@ export const PlayerProvider = ({ children }) => {
     const next = getNextTrackInfo(1, isAutoEnd);
     if (next && next.song) {
       setCurrentSongIndex(next.index);
-      playSong(next.song, { withCrossfade });
+      playSong(next.song, { withCrossfade: !isAutoEnd && withCrossfade });
     } else {
       audioEngine.pause();
       setIsPlaying(false);

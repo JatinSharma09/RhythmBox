@@ -1,25 +1,15 @@
 /**
  * Master Lyrics Provider Orchestrator
  * Features:
- * - Aggregates all lyrics providers:
- *   1. Apple Music (Paxsenix + iTunes search, syllable-timed TTML)
- *   2. Syllable-Sync Bini (lyrics-api.binimum.org, word-synced)
- *   3. lrc.red (ISRC lookup)
- *   4. LRCLIB (lrclib.net with query relaxation)
- *   5. LyricsPlus (community mirrors)
- *   6. Unison (unison.boidu.dev)
- *   7. BetterLyrics (lyrics-api.boidu.dev)
- *   8. QQ Karaoke (lyrics-api.boidu.dev/qq/getLyrics)
- *   9. Kugou (lyrics.kugou.com)
- *   10. SimpMusic (api-lyrics.simpmusic.org/v1/)
- *   11. Musixmatch (apic.musixmatch.com)
- *   12. Spotify (spclient.wg.spotify.com, requires connected token)
- *   13. LastWave (via build secrets LASTWAVE_LYRICS_URL & LASTWAVE_LYRICS_TOKEN)
+ * - Aggregates all lyrics providers with intelligent tiered selection:
+ *   1. Syllable/Word-timed providers (Apple Music, Syllable-Sync Bini, lrc.red)
+ *   2. Guaranteed LRCLIB fallback if specialized providers fail or lack synced lyrics
+ *   3. Community mirrors and international providers (LyricsPlus, Unison, BetterLyrics, QQ, Kugou, Musixmatch)
+ *   4. Plain-text fallback only when no synchronized lyrics are found anywhere
  * - Clean title first, raw title retry
  * - Plausible duration validation (rejects wrong song matches)
  * - Per-request AbortController with 8s timeout
  * - IndexedDB / localStorage caching with bypass for refresh
- * - Documented extension point for VITE_LYRICS_PROXY_URL
  */
 
 import { cleanTrackTitle, cleanArtistName, isPlausibleDuration } from '../lyrics/cleaner';
@@ -39,7 +29,23 @@ import musixmatchProvider from './musixmatchProvider';
 import spotifyLyricsProvider from './spotifyLyricsProvider';
 import lastWaveProvider from './lastWaveProvider';
 
-const PROVIDERS = [
+export const AVAILABLE_PROVIDERS = [
+  { id: 'auto', name: 'Auto (Best Quality - Syllable/Word Timing)' },
+  { id: 'Apple Music', name: 'Apple Music (Paxsenix Syllable)' },
+  { id: 'Syllable-Sync (Bini)', name: 'Syllable-Sync (Bini / lrc.red)' },
+  { id: 'LRCLIB', name: 'LRCLIB (Synced LRC)' },
+  { id: 'lrc.red', name: 'lrc.red (ISRC Timing)' },
+  { id: 'LyricsPlus', name: 'LyricsPlus (Mirrors)' },
+  { id: 'Unison', name: 'Unison (Community)' },
+  { id: 'BetterLyrics', name: 'BetterLyrics (TTML)' },
+  { id: 'QQ Karaoke', name: 'QQ Karaoke (Portato)' },
+  { id: 'Kugou', name: 'Kugou (KRC)' },
+  { id: 'Musixmatch', name: 'Musixmatch (Catalog)' },
+  { id: 'Spotify', name: 'Spotify (Color Lyrics)' },
+  { id: 'SimpMusic', name: 'SimpMusic (Video-Match)' },
+];
+
+const ALL_PROVIDERS = [
   appleMusicProvider,
   biniProvider,
   lrcRedProvider,
@@ -56,9 +62,28 @@ const PROVIDERS = [
 ];
 
 /**
+ * Validates and merges a lyrics result
+ */
+function validateLyricsResult(res, durationSec, title) {
+  if (!res) return null;
+  if (res.lines && res.lines.length > 0) {
+    if (!isPlausibleDuration(res.lines, durationSec)) {
+      console.warn(`[${res.source}] Rejected match: implausible duration for "${title}"`);
+      return null;
+    }
+    res.lines = mergeSplitPhrases(res.lines);
+    return res;
+  }
+  if (res.isInstrumental || (res.plainLyrics && res.plainLyrics.trim().length > 0)) {
+    return res;
+  }
+  return null;
+}
+
+/**
  * Fetch lyrics for a track across all registered providers
  * @param {Object} track - { title, name, artist, album, duration, isrc }
- * @param {Object} options - { bypassCache: boolean, signal: AbortSignal }
+ * @param {Object} options - { bypassCache: boolean, signal: AbortSignal, preferredProvider: string }
  */
 export async function fetchLyricsForTrack(track, options = {}) {
   if (!track) return null;
@@ -68,10 +93,12 @@ export async function fetchLyricsForTrack(track, options = {}) {
   const rawAlbum = (typeof track.album === 'object' ? track.album?.name : track.album) || '';
   const durationSec = Math.round(Number(track.duration) || 0);
   const isrc = track.isrc || track.recordingCode || null;
+  const preferredProvider = options.preferredProvider || 'auto';
 
   if (!rawTitle) return null;
 
-  const cacheKey = buildCacheKey(rawArtist, rawTitle, rawAlbum, durationSec);
+  const baseKey = buildCacheKey(rawArtist, rawTitle, rawAlbum, durationSec);
+  const cacheKey = preferredProvider && preferredProvider !== 'auto' ? `${baseKey}_${preferredProvider}` : baseKey;
 
   // 1. Check cache (unless refresh requested)
   if (!options.bypassCache) {
@@ -108,37 +135,144 @@ export async function fetchLyricsForTrack(track, options = {}) {
       queries.push({ title: rawTitle, artist: rawArtist, album: rawAlbum, duration: durationSec, isrc });
     }
 
-    let successfulResult = null;
+    let candidateSynced = null;
+    let candidatePlain = null;
 
-    for (const query of queries) {
-      if (signal.aborted) break;
-
-      for (const provider of PROVIDERS) {
-        if (signal.aborted) break;
-
-        try {
-          const res = await provider.fetch(query, signal);
-          if (res && ((res.lines && res.lines.length > 0) || res.plainLyrics || res.isInstrumental)) {
-            // Validate plausible duration
-            if (res.lines && res.lines.length > 0) {
-              const plausible = isPlausibleDuration(res.lines, durationSec);
-              if (!plausible) {
-                console.warn(`[${provider.name}] Rejected match: implausible duration for "${query.title}"`);
-                continue;
+    // A. Explicit user preferred provider request
+    if (preferredProvider && preferredProvider !== 'auto') {
+      const explicit = ALL_PROVIDERS.find((p) => p.name.toLowerCase() === preferredProvider.toLowerCase());
+      if (explicit) {
+        for (const query of queries) {
+          if (signal.aborted) break;
+          try {
+            const res = await explicit.fetch(query, signal);
+            const valid = validateLyricsResult(res, durationSec, query.title);
+            if (valid) {
+              if (valid.isSynced && valid.lines.length >= 3) {
+                candidateSynced = valid;
+                break;
+              } else if (!candidatePlain) {
+                candidatePlain = valid;
               }
-              // Merge split phrases
-              res.lines = mergeSplitPhrases(res.lines);
             }
-
-            successfulResult = res;
-            break;
+          } catch {
+            // Ignore error
           }
-        } catch {
-          // Never throw from provider pipeline
         }
       }
 
-      if (successfulResult) break;
+      // If explicit provider returned synced lyrics, return it immediately
+      if (candidateSynced) {
+        clearTimeout(timeoutId);
+        if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
+        await setCachedLyrics(cacheKey, candidateSynced);
+        return candidateSynced;
+      }
+
+      // If explicit provider didn't find good synced lyrics, seamlessly fall back to LRCLIB!
+      console.info(`[Lyrics] Preferred provider "${preferredProvider}" had no synced lyrics. Falling back to LRCLIB...`);
+      for (const query of queries) {
+        if (signal.aborted) break;
+        try {
+          const lrcRes = await lrclibProvider.fetch(query, signal);
+          const validLrc = validateLyricsResult(lrcRes, durationSec, query.title);
+          if (validLrc && validLrc.isSynced && validLrc.lines.length >= 3) {
+            clearTimeout(timeoutId);
+            if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
+            await setCachedLyrics(cacheKey, validLrc);
+            return validLrc;
+          }
+        } catch {
+          // Ignore error
+        }
+      }
+
+      if (candidatePlain) {
+        clearTimeout(timeoutId);
+        if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
+        await setCachedLyrics(cacheKey, candidatePlain);
+        return candidatePlain;
+      }
+    }
+
+    // B. Auto Mode: Prioritized Tiered Selection
+    // Tier 1: Syllable / Word-synced (Apple Music, Syllable-Sync Bini, lrc.red)
+    const tier1Providers = [appleMusicProvider, biniProvider, lrcRedProvider];
+    for (const query of queries) {
+      if (signal.aborted || candidateSynced) break;
+      for (const provider of tier1Providers) {
+        if (signal.aborted) break;
+        try {
+          const res = await provider.fetch(query, signal);
+          const valid = validateLyricsResult(res, durationSec, query.title);
+          if (valid) {
+            if (valid.isSynced && valid.lines.length >= 3) {
+              candidateSynced = valid;
+              break;
+            } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
+              candidatePlain = valid;
+            }
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    // Tier 2: LRCLIB (Direct high-coverage synchronized fallback)
+    if (!candidateSynced && !signal.aborted) {
+      for (const query of queries) {
+        if (signal.aborted || candidateSynced) break;
+        try {
+          const res = await lrclibProvider.fetch(query, signal);
+          const valid = validateLyricsResult(res, durationSec, query.title);
+          if (valid) {
+            if (valid.isSynced && valid.lines.length >= 3) {
+              candidateSynced = valid;
+              break;
+            } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
+              candidatePlain = valid;
+            }
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    // Tier 3: Secondary community synced providers (LyricsPlus, Unison, BetterLyrics, QQ, Kugou, Musixmatch)
+    if (!candidateSynced && !signal.aborted) {
+      const tier3Providers = [
+        lyricsPlusProvider,
+        unisonProvider,
+        betterLyricsProvider,
+        qqKaraokeProvider,
+        kugouProvider,
+        simpMusicProvider,
+        musixmatchProvider,
+        spotifyLyricsProvider,
+        lastWaveProvider,
+      ];
+      for (const query of queries) {
+        if (signal.aborted || candidateSynced) break;
+        for (const provider of tier3Providers) {
+          if (signal.aborted) break;
+          try {
+            const res = await provider.fetch(query, signal);
+            const valid = validateLyricsResult(res, durationSec, query.title);
+            if (valid) {
+              if (valid.isSynced && valid.lines.length >= 3) {
+                candidateSynced = valid;
+                break;
+              } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
+                candidatePlain = valid;
+              }
+            }
+          } catch {
+            // Ignore
+          }
+        }
+      }
     }
 
     clearTimeout(timeoutId);
@@ -146,12 +280,13 @@ export async function fetchLyricsForTrack(track, options = {}) {
       options.signal.removeEventListener('abort', onUserAbort);
     }
 
-    // Cache successful result
-    if (successfulResult) {
-      await setCachedLyrics(cacheKey, successfulResult);
+    const finalResult = candidateSynced || candidatePlain || null;
+
+    if (finalResult) {
+      await setCachedLyrics(cacheKey, finalResult);
     }
 
-    return successfulResult;
+    return finalResult;
   } catch (_err) {
     clearTimeout(timeoutId);
     return null;
@@ -160,5 +295,6 @@ export async function fetchLyricsForTrack(track, options = {}) {
 
 export default {
   fetchLyricsForTrack,
-  PROVIDERS,
+  AVAILABLE_PROVIDERS,
+  PROVIDERS: ALL_PROVIDERS,
 };

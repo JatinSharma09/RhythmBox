@@ -122,54 +122,28 @@ class AudioEngine {
 
     this._stopFades();
 
-    // Crossfade requested and applicable
+    // Crossfade requested and applicable (only if user is actively listening and not on natural track end)
     if (withCrossfade && this.crossfadeEnabled && this.isPlaying) {
       await this._crossfadeTo(track, startTime, currentSession);
       return;
     }
 
-    // Direct playback on active audio element
+    // Direct playback on primary active audio element
     this.isTransitioning = false;
 
-    // If standbyAudio already has this track buffered, swap directly!
-    if (this.standbyAudio.src === track.url && this.standbyAudio.readyState >= 2) {
-      const outgoing = this.activeAudio;
-      const incoming = this.standbyAudio;
-
-      outgoing.pause();
-      outgoing.currentTime = 0;
-      outgoing.volume = 0;
-
-      incoming.volume = this.targetVolume;
-      incoming.playbackRate = this.playbackRate;
-      incoming.currentTime = startTime;
-
-      this.activeAudio = incoming;
-      this.standbyAudio = outgoing;
-
-      try {
-        await incoming.play();
-        if (this.sessionId !== currentSession) return;
-        this.isPlaying = true;
-        this.currentTime = incoming.currentTime;
-        this.duration = incoming.duration || 0;
-        this._notifyState();
-        this._notifyTime();
-        return;
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          console.warn('Standby swap play failed, falling back to direct load:', err);
-        }
-      }
+    // Reset standby audio safely
+    try {
+      this.standbyAudio.pause();
+      this.standbyAudio.currentTime = 0;
+      this.standbyAudio.volume = 0;
+    } catch {
+      // Ignore
     }
 
-    // Standard load & play on activeAudio
-    const outgoing = this.standbyAudio;
-    outgoing.pause();
-    outgoing.currentTime = 0;
-    outgoing.volume = 0;
+    const currentSrc = this.activeAudio.src || '';
+    const isSameSrc = currentSrc === track.url || currentSrc.endsWith(track.url);
 
-    if (this.activeAudio.src !== track.url) {
+    if (!isSameSrc) {
       this.activeAudio.src = track.url;
       this.activeAudio.load();
     }
@@ -179,7 +153,10 @@ class AudioEngine {
     this.activeAudio.playbackRate = this.playbackRate;
 
     try {
-      await this.activeAudio.play();
+      const playPromise = this.activeAudio.play();
+      if (playPromise !== undefined) {
+        await playPromise;
+      }
       if (this.sessionId !== currentSession) return;
       this.isPlaying = true;
       this.currentTime = this.activeAudio.currentTime;
@@ -188,7 +165,7 @@ class AudioEngine {
       this._notifyTime();
     } catch (err) {
       if (err.name !== 'AbortError') {
-        console.warn('Play interrupted or failed:', err);
+        console.warn('[AudioEngine] Play failed:', err);
       }
       if (this.sessionId === currentSession) {
         this.isPlaying = false;

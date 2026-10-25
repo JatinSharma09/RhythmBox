@@ -8,6 +8,7 @@
  * - Strict race condition check: verifies request belongs to current track
  * - AbortController per request, canceled on track change
  * - refresh() action that bypasses cache
+ * - Provider switching with persistent preferred provider
  * - setCustomLyrics(text) action for user uploaded/pasted lyrics
  */
 
@@ -23,12 +24,22 @@ export function useLyrics(currentTrack, _isPlaying = true) {
     showSpinner: false,
   });
 
+  const [preferredProvider, setPreferredProvider] = useState(() => {
+    try {
+      return localStorage.getItem('rhythmbox_lyrics_provider') || 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+
   const activeTrackRef = useRef(null);
   const abortControllerRef = useRef(null);
   const spinnerTimerRef = useRef(null);
   const debounceTimerRef = useRef(null);
+  const providerRef = useRef(preferredProvider);
+  providerRef.current = preferredProvider;
 
-  const fetchLyrics = useCallback(async (track, bypassCache = false) => {
+  const fetchLyrics = useCallback(async (track, bypassCache = false, providerOverride = null) => {
     if (!track || (!track.title && !track.name)) {
       setState({ status: 'idle', data: null, error: null, showSpinner: false });
       return;
@@ -56,13 +67,15 @@ export function useLyrics(currentTrack, _isPlaying = true) {
       ...prev,
       status: 'loading',
       error: null,
-      showSpinner: false, // Don't show spinner yet
+      showSpinner: false,
     }));
 
     try {
+      const activeProvider = providerOverride || providerRef.current || 'auto';
       const result = await fetchLyricsForTrack(track, {
         bypassCache,
         signal: controller.signal,
+        preferredProvider: activeProvider,
       });
 
       // Strict check: make sure the returned result still belongs to the current track
@@ -121,9 +134,22 @@ export function useLyrics(currentTrack, _isPlaying = true) {
   }, [currentTrack, fetchLyrics]);
 
   // Refresh action (bypasses cache)
-  const refresh = useCallback(() => {
+  const refresh = useCallback((bypassCache = true) => {
     if (currentTrack) {
-      fetchLyrics(currentTrack, true);
+      fetchLyrics(currentTrack, bypassCache);
+    }
+  }, [currentTrack, fetchLyrics]);
+
+  // Change lyrics provider action
+  const changeProvider = useCallback((newProvider) => {
+    setPreferredProvider(newProvider);
+    try {
+      localStorage.setItem('rhythmbox_lyrics_provider', newProvider);
+    } catch {
+      // Ignore localStorage error
+    }
+    if (currentTrack) {
+      fetchLyrics(currentTrack, true, newProvider);
     }
   }, [currentTrack, fetchLyrics]);
 
@@ -146,6 +172,8 @@ export function useLyrics(currentTrack, _isPlaying = true) {
     error: state.error,
     isLoading: state.status === 'loading',
     showSpinner: state.showSpinner,
+    preferredProvider,
+    changeProvider,
     refresh,
     setCustomLyrics,
   };
