@@ -9,6 +9,13 @@ export function getLyricsProxyUrl() {
 }
 
 /**
+ * Check if a CORS proxy is configured for external APIs
+ */
+export function isProxyConfigured() {
+  return Boolean(getLyricsProxyUrl());
+}
+
+/**
  * Wraps a target URL with the proxy URL if configured
  * @param {string} targetUrl 
  * @returns {string}

@@ -1,24 +1,24 @@
 /**
  * Master Lyrics Provider Orchestrator
  * Features:
- * - Aggregates all lyrics providers with intelligent tiered selection:
- *   1. Syllable/Word-timed providers (Apple Music, Syllable-Sync Bini, lrc.red)
- *   2. Guaranteed LRCLIB fallback if specialized providers fail or lack synced lyrics
- *   3. Community mirrors and international providers (LyricsPlus, Unison, BetterLyrics, QQ, Kugou, Musixmatch)
- *   4. Plain-text fallback only when no synchronized lyrics are found anywhere
- * - Clean title first, raw title retry
- * - Plausible duration validation (rejects wrong song matches)
- * - Per-request AbortController with 8s timeout
+ * - Aggregates lyrics providers with comprehensive multi-provider fallback:
+ *   1. Primary: LRCLIB (direct CORS-enabled synchronized LRC database)
+ *   2. Secondary Fallback: BetterLyrics, Bini, Unison, LyricsPlus, SimpMusic, QQ Karaoke, Kugou, Musixmatch
+ *   3. Plain-text fallback if no synchronized lyrics found anywhere
+ * - Multi-candidate query generation (cleaned title + extracted artist, title-only, raw title)
+ * - True multi-provider cascading fallback (if one provider fails, systematically tries next)
+ * - Plausible duration validation with song-length scaling
+ * - Per-request AbortController with 7s timeout
  * - IndexedDB / localStorage caching with bypass for refresh
  */
 
 import { cleanTrackTitle, cleanArtistName, isPlausibleDuration } from '../lyrics/cleaner';
 import { mergeSplitPhrases } from '../lyrics/parser';
 import { buildCacheKey, getCachedLyrics, setCachedLyrics } from '../lyrics/cache';
+import lrclibProvider from './lrclibProvider';
 import appleMusicProvider from './appleMusicProvider';
 import biniProvider from './biniProvider';
 import lrcRedProvider from './lrcRedProvider';
-import lrclibProvider from './lrclibProvider';
 import lyricsPlusProvider from './lyricsPlusProvider';
 import unisonProvider from './unisonProvider';
 import betterLyricsProvider from './betterLyricsProvider';
@@ -30,39 +30,39 @@ import spotifyLyricsProvider from './spotifyLyricsProvider';
 import lastWaveProvider from './lastWaveProvider';
 
 export const AVAILABLE_PROVIDERS = [
-  { id: 'auto', name: 'Auto (Best Quality - Syllable/Word Timing)' },
-  { id: 'Apple Music', name: 'Apple Music (Paxsenix Syllable)' },
-  { id: 'Syllable-Sync (Bini)', name: 'Syllable-Sync (Bini / lrc.red)' },
+  { id: 'auto', name: 'Auto (Best Quality - Synced Timing)' },
   { id: 'LRCLIB', name: 'LRCLIB (Synced LRC)' },
-  { id: 'lrc.red', name: 'lrc.red (ISRC Timing)' },
-  { id: 'LyricsPlus', name: 'LyricsPlus (Mirrors)' },
-  { id: 'Unison', name: 'Unison (Community)' },
   { id: 'BetterLyrics', name: 'BetterLyrics (TTML)' },
+  { id: 'Syllable-Sync (Bini)', name: 'Syllable-Sync (Bini / lrc.red)' },
+  { id: 'Unison', name: 'Unison (Community)' },
+  { id: 'LyricsPlus', name: 'LyricsPlus (Mirrors)' },
+  { id: 'Apple Music', name: 'Apple Music (Paxsenix Syllable)' },
   { id: 'QQ Karaoke', name: 'QQ Karaoke (Portato)' },
   { id: 'Kugou', name: 'Kugou (KRC)' },
   { id: 'Musixmatch', name: 'Musixmatch (Catalog)' },
-  { id: 'Spotify', name: 'Spotify (Color Lyrics)' },
   { id: 'SimpMusic', name: 'SimpMusic (Video-Match)' },
+  { id: 'lrc.red', name: 'lrc.red (ISRC Timing)' },
+  { id: 'Spotify', name: 'Spotify (Color Lyrics)' },
 ];
 
 const ALL_PROVIDERS = [
-  appleMusicProvider,
-  biniProvider,
-  lrcRedProvider,
   lrclibProvider,
-  lyricsPlusProvider,
-  unisonProvider,
   betterLyricsProvider,
+  biniProvider,
+  unisonProvider,
+  lyricsPlusProvider,
+  simpMusicProvider,
   qqKaraokeProvider,
   kugouProvider,
-  simpMusicProvider,
   musixmatchProvider,
+  appleMusicProvider,
+  lrcRedProvider,
   spotifyLyricsProvider,
   lastWaveProvider,
 ];
 
 /**
- * Validates and merges a lyrics result
+ * Validates and normalizes a lyrics result
  */
 function validateLyricsResult(res, durationSec, title) {
   if (!res) return null;
@@ -81,7 +81,20 @@ function validateLyricsResult(res, durationSec, title) {
 }
 
 /**
- * Fetch lyrics for a track across all registered providers
+ * Safely query a single provider with a query and signal
+ */
+async function queryProvider(provider, query, durationSec, signal) {
+  if (!provider || signal?.aborted) return null;
+  try {
+    const res = await provider.fetch(query, signal);
+    return validateLyricsResult(res, durationSec, query.title);
+  } catch (_e) {
+    return null;
+  }
+}
+
+/**
+ * Fetch lyrics for a track across registered providers with true multi-provider fallback
  * @param {Object} track - { title, name, artist, album, duration, isrc }
  * @param {Object} options - { bypassCache: boolean, signal: AbortSignal, preferredProvider: string }
  */
@@ -108,9 +121,9 @@ export async function fetchLyricsForTrack(track, options = {}) {
     }
   }
 
-  // 2. Setup 8s timeout with user signal linkage
+  // 2. Setup 7s timeout with user signal linkage
   const timeoutController = new AbortController();
-  const timeoutId = setTimeout(() => timeoutController.abort(), 8000);
+  const timeoutId = setTimeout(() => timeoutController.abort(), 7000);
 
   const onUserAbort = () => timeoutController.abort();
   if (options.signal) {
@@ -125,16 +138,29 @@ export async function fetchLyricsForTrack(track, options = {}) {
 
   try {
     const cleanTitle = cleanTrackTitle(rawTitle);
-    const cleanArtist = cleanArtistName(rawArtist);
+    const cleanArtist = cleanArtistName(rawArtist, rawTitle);
 
-    // Queries to attempt: cleaned version first, then raw version
+    // Build prioritized query variations
     const queries = [
       { title: cleanTitle, artist: cleanArtist, album: rawAlbum, duration: durationSec, isrc },
     ];
-    if (cleanTitle !== rawTitle || cleanArtist !== rawArtist) {
+
+    // Candidate 2: Title-only (essential when singer vs composer or attribution differs)
+    if (cleanArtist) {
+      queries.push({ title: cleanTitle, artist: '', album: '', duration: durationSec, isrc });
+    }
+
+    // Candidate 3: Raw title with clean artist (if cleaned title differed)
+    if (cleanTitle !== rawTitle) {
+      queries.push({ title: rawTitle, artist: cleanArtist, album: rawAlbum, duration: durationSec, isrc });
+    }
+
+    // Candidate 4: Raw title with raw artist
+    if (rawArtist && cleanArtist !== rawArtist) {
       queries.push({ title: rawTitle, artist: rawArtist, album: rawAlbum, duration: durationSec, isrc });
     }
 
+    let candidateWordSynced = null;
     let candidateSynced = null;
     let candidatePlain = null;
 
@@ -144,135 +170,94 @@ export async function fetchLyricsForTrack(track, options = {}) {
       if (explicit) {
         for (const query of queries) {
           if (signal.aborted) break;
-          try {
-            const res = await explicit.fetch(query, signal);
-            const valid = validateLyricsResult(res, durationSec, query.title);
-            if (valid) {
-              if (valid.isSynced && valid.lines.length >= 3) {
-                candidateSynced = valid;
-                break;
-              } else if (!candidatePlain) {
-                candidatePlain = valid;
-              }
+          const valid = await queryProvider(explicit, query, durationSec, signal);
+          if (valid) {
+            if (valid.isWordSynced && valid.lines.length >= 3) {
+              candidateWordSynced = valid;
+              break;
+            } else if (valid.isSynced && valid.lines.length >= 3) {
+              candidateSynced = valid;
+              break;
+            } else if (!candidatePlain) {
+              candidatePlain = valid;
             }
-          } catch {
-            // Ignore error
           }
         }
       }
 
-      // If explicit provider returned synced lyrics, return it immediately
-      if (candidateSynced) {
+      if (candidateWordSynced || candidateSynced) {
+        const best = candidateWordSynced || candidateSynced;
         clearTimeout(timeoutId);
         if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
-        await setCachedLyrics(cacheKey, candidateSynced);
-        return candidateSynced;
-      }
-
-      // If explicit provider didn't find good synced lyrics, seamlessly fall back to LRCLIB!
-      console.info(`[Lyrics] Preferred provider "${preferredProvider}" had no synced lyrics. Falling back to LRCLIB...`);
-      for (const query of queries) {
-        if (signal.aborted) break;
-        try {
-          const lrcRes = await lrclibProvider.fetch(query, signal);
-          const validLrc = validateLyricsResult(lrcRes, durationSec, query.title);
-          if (validLrc && validLrc.isSynced && validLrc.lines.length >= 3) {
-            clearTimeout(timeoutId);
-            if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
-            await setCachedLyrics(cacheKey, validLrc);
-            return validLrc;
-          }
-        } catch {
-          // Ignore error
-        }
-      }
-
-      if (candidatePlain) {
-        clearTimeout(timeoutId);
-        if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
-        await setCachedLyrics(cacheKey, candidatePlain);
-        return candidatePlain;
+        await setCachedLyrics(cacheKey, best);
+        return best;
       }
     }
 
-    // B. Auto Mode: Prioritized Tiered Selection
-    // Tier 1: Syllable / Word-synced (Apple Music, Syllable-Sync Bini, lrc.red)
-    const tier1Providers = [appleMusicProvider, biniProvider, lrcRedProvider];
+    // B. AUTO MODE (or Fallback if explicit provider lacked synced lyrics)
+    // Step 1: Query Primary Provider (LRCLIB - Fastest, direct CORS, huge synced database)
     for (const query of queries) {
-      if (signal.aborted || candidateSynced) break;
-      for (const provider of tier1Providers) {
-        if (signal.aborted) break;
-        try {
-          const res = await provider.fetch(query, signal);
-          const valid = validateLyricsResult(res, durationSec, query.title);
-          if (valid) {
-            if (valid.isSynced && valid.lines.length >= 3) {
-              candidateSynced = valid;
-              break;
-            } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
-              candidatePlain = valid;
-            }
-          }
-        } catch {
-          // Ignore
+      if (signal.aborted || candidateWordSynced || candidateSynced) break;
+
+      const valid = await queryProvider(lrclibProvider, query, durationSec, signal);
+      if (valid) {
+        if (valid.isWordSynced && valid.lines.length >= 3) {
+          candidateWordSynced = valid;
+          break;
+        } else if (valid.isSynced && valid.lines.length >= 3) {
+          candidateSynced = valid;
+          break;
+        } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
+          candidatePlain = valid;
         }
       }
     }
 
-    // Tier 2: LRCLIB (Direct high-coverage synchronized fallback)
-    if (!candidateSynced && !signal.aborted) {
-      for (const query of queries) {
-        if (signal.aborted || candidateSynced) break;
-        try {
-          const res = await lrclibProvider.fetch(query, signal);
-          const valid = validateLyricsResult(res, durationSec, query.title);
-          if (valid) {
-            if (valid.isSynced && valid.lines.length >= 3) {
-              candidateSynced = valid;
-              break;
-            } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
-              candidatePlain = valid;
-            }
-          }
-        } catch {
-          // Ignore
-        }
-      }
+    // If LRCLIB found synced lyrics, return immediately!
+    if (candidateWordSynced || candidateSynced) {
+      const best = candidateWordSynced || candidateSynced;
+      clearTimeout(timeoutId);
+      if (options.signal) options.signal.removeEventListener('abort', onUserAbort);
+      await setCachedLyrics(cacheKey, best);
+      return best;
     }
 
-    // Tier 3: Secondary community synced providers (LyricsPlus, Unison, BetterLyrics, QQ, Kugou, Musixmatch)
-    if (!candidateSynced && !signal.aborted) {
-      const tier3Providers = [
-        lyricsPlusProvider,
-        unisonProvider,
-        betterLyricsProvider,
-        qqKaraokeProvider,
-        kugouProvider,
-        simpMusicProvider,
-        musixmatchProvider,
-        spotifyLyricsProvider,
-        lastWaveProvider,
-      ];
-      for (const query of queries) {
-        if (signal.aborted || candidateSynced) break;
-        for (const provider of tier3Providers) {
-          if (signal.aborted) break;
-          try {
-            const res = await provider.fetch(query, signal);
-            const valid = validateLyricsResult(res, durationSec, query.title);
-            if (valid) {
-              if (valid.isSynced && valid.lines.length >= 3) {
-                candidateSynced = valid;
-                break;
-              } else if (!candidatePlain && (valid.plainLyrics || valid.isInstrumental)) {
-                candidatePlain = valid;
-              }
-            }
-          } catch {
-            // Ignore
+    // Step 2: MULTI-PROVIDER FALLBACK
+    // If LRCLIB did not find synced lyrics, systematically try the other providers!
+    const secondaryProviders = [
+      betterLyricsProvider,
+      biniProvider,
+      unisonProvider,
+      lyricsPlusProvider,
+      simpMusicProvider,
+      qqKaraokeProvider,
+      kugouProvider,
+      musixmatchProvider,
+      appleMusicProvider,
+      lrcRedProvider,
+    ];
+
+    for (const query of queries.slice(0, 2)) {
+      if (signal.aborted || candidateWordSynced || candidateSynced) break;
+
+      const promises = secondaryProviders.map((p) => queryProvider(p, query, durationSec, signal));
+      const results = await Promise.allSettled(promises);
+
+      for (const settled of results) {
+        if (settled.status === 'fulfilled' && settled.value) {
+          const val = settled.value;
+          if (val.isWordSynced && val.lines.length >= 3) {
+            candidateWordSynced = val;
+            break;
+          } else if (val.isSynced && val.lines.length >= 3 && !candidateSynced) {
+            candidateSynced = val;
+          } else if (!candidatePlain && (val.plainLyrics || val.isInstrumental)) {
+            candidatePlain = val;
           }
         }
       }
+
+      if (candidateWordSynced || candidateSynced) break;
     }
 
     clearTimeout(timeoutId);
@@ -280,7 +265,7 @@ export async function fetchLyricsForTrack(track, options = {}) {
       options.signal.removeEventListener('abort', onUserAbort);
     }
 
-    const finalResult = candidateSynced || candidatePlain || null;
+    const finalResult = candidateWordSynced || candidateSynced || candidatePlain || null;
 
     if (finalResult) {
       await setCachedLyrics(cacheKey, finalResult);

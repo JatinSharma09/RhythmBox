@@ -3,6 +3,7 @@ import { LazyMotion, domAnimation, m, AnimatePresence } from "framer-motion";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
+import AppleMusicBackground from "./AppleMusicBackground";
 import {
   DndContext,
   closestCenter,
@@ -107,36 +108,15 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}
             transition={{ duration: 0.35, ease: "circOut" }}
-            className="fixed inset-0 z-50 bg-[#0F0F0F] select-none"
+            className="fixed inset-0 z-50 bg-[#09090B] select-none overflow-hidden"
           >
-            {/* Rotatable Ambient Background Artwork Disc */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
-              <div
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[160vw] h-[160vw] max-w-[1200px] max-h-[1200px] rounded-full opacity-40 pointer-events-none transition-opacity duration-1000"
-                style={{
-                  backgroundImage: currentSong?.image ? `url(${currentSong.image})` : "none",
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                  filter: "blur(68px) saturate(2)",
-                  animation: "spin 50s linear infinite",
-                  animationPlayState: isPlaying ? "running" : "paused",
-                }}
-              />
-            </div>
-
-            {/* Gradient Overlay & Subtle Ambient Radial Light */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-[#0B0B0D]/80 to-[#09090B]/95 pointer-events-none" />
-            <div
-              className="absolute inset-0 pointer-events-none opacity-35"
-              style={{
-                background: "radial-gradient(circle at 50% 32%, rgba(255,255,255,0.08), transparent 70%)",
-              }}
-            />
+            {/* Apple Music Style Dynamic Animated Fluid Mesh Background */}
+            <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
 
             {/* Content Container */}
             <div className="relative z-10 h-full flex flex-col justify-between">
               {/* Top Header */}
-              <div className="flex items-center justify-between px-4 py-2.5 md:py-4 border-b border-white/5 flex-shrink-0">
+              <div className="flex items-center justify-between px-4 py-2.5 md:py-4 border-b border-white/10 flex-shrink-0 bg-black/10 backdrop-blur-md">
                 <button
                   onClick={onClose}
                   aria-label="Minimize full screen player"
@@ -145,7 +125,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                   <MdKeyboardArrowDown size={28} />
                 </button>
 
-                <span className="text-[11px] font-semibold tracking-widest uppercase text-white/60">
+                <span className="text-[11px] font-semibold tracking-widest uppercase text-white/70">
                   Now Playing
                 </span>
 
@@ -166,15 +146,15 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                 <div className="flex flex-col items-center justify-between sm:justify-center px-4 md:px-10 py-3 md:py-6 w-full md:w-[48%] h-full overflow-hidden">
                   {/* Album Art with Ambient Colored Glow */}
                   <div className="relative flex items-center justify-center my-auto sm:my-0 sm:mb-6 md:mb-8 flex-shrink-0">
-                    {/* Ambient Colored Glow directly behind the art (rotates with playback) */}
+                    {/* Ambient Colored Glow directly behind the art */}
                     <div
-                      className="absolute -inset-4 sm:-inset-6 rounded-full blur-2xl opacity-70 pointer-events-none transition-opacity duration-700"
+                      className="absolute -inset-4 sm:-inset-6 rounded-full blur-2xl opacity-75 pointer-events-none transition-opacity duration-700"
                       style={{
                         backgroundImage: currentSong?.image ? `url(${currentSong.image})` : "none",
                         backgroundSize: "cover",
                         backgroundPosition: "center",
-                        filter: "blur(30px) saturate(2.2)",
-                        animation: "spin 25s linear infinite",
+                        filter: "blur(32px) saturate(2.4)",
+                        animation: "spin 28s linear infinite",
                         animationPlayState: isPlaying ? "running" : "paused",
                       }}
                     />
@@ -184,15 +164,15 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       initial={{ scale: 0.94, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       transition={{ delay: 0.15 }}
-                      className="relative z-10 w-[74vw] max-w-[320px] xs:max-w-[340px] sm:w-72 sm:h-72 md:w-80 md:h-80 aspect-square flex-shrink-0"
+                      className="relative z-10 w-[78vw] max-w-[340px] xs:max-w-[360px] sm:w-72 sm:h-72 md:w-80 md:h-80 aspect-square flex-shrink-0"
                     >
                       <img
-                        src={currentSong?.image || "https://placehold.co/320x320/222222/FFFFFF?text=Song"}
+                        src={currentSong?.image || "https://placehold.co/360x360/222222/FFFFFF?text=Song"}
                         alt={cleanTitle(currentSong?.title) || "Song art"}
                         width="360"
                         height="360"
                         decoding="async"
-                        className="w-full h-full rounded-2xl object-cover shadow-[0_16px_36px_rgba(0,0,0,0.65)] bg-white/5 border border-white/10"
+                        className="w-full h-full rounded-2xl object-cover shadow-[0_20px_50px_rgba(0,0,0,0.75)] bg-white/5 border border-white/15"
                       />
                     </m.div>
                   </div>
@@ -204,7 +184,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <h1 className="text-xl sm:text-2xl font-bold text-white truncate tracking-tight">
                           {cleanTitle(currentSong?.title) || "No song playing"}
                         </h1>
-                        <p className="text-sm md:text-base text-gray-400 truncate mt-0.5">
+                        <p className="text-sm md:text-base text-gray-300 truncate mt-0.5">
                           {currentSong?.artist || "RhythmBox"}
                         </p>
                       </div>
@@ -293,24 +273,24 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                 {/* Desktop Right Column: Up Next vs Lyrics Tab Section */}
                 <div className="hidden md:flex flex-1 flex-col md:w-[52%] px-6 md:px-10 py-4 min-h-0 overflow-hidden">
                   {/* Segmented Tab Switcher */}
-                  <div className="pb-3 flex items-center justify-between border-b border-white/5 flex-shrink-0">
-                    <div className="flex items-center gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
+                  <div className="pb-3 flex items-center justify-between border-b border-white/10 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/15 backdrop-blur-md">
                       <button
                         onClick={() => setActiveTab("queue")}
-                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 outline-none focus:outline-none ${
                           activeTab === "queue"
-                            ? "bg-white/15 text-white shadow-sm"
-                            : "text-gray-400 hover:text-white"
+                            ? "bg-white text-black shadow-md"
+                            : "text-gray-300 hover:text-white"
                         }`}
                       >
                         Up Next ({queue.length})
                       </button>
                       <button
                         onClick={() => setActiveTab("lyrics")}
-                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 ${
+                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${
                           activeTab === "lyrics"
-                            ? "bg-white/15 text-white shadow-sm"
-                            : "text-gray-400 hover:text-white"
+                            ? "bg-white text-black shadow-md"
+                            : "text-gray-300 hover:text-white"
                         }`}
                       >
                         <MdOutlineLyrics size={16} />
@@ -364,20 +344,22 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                 </div>
               </div>
 
-              {/* MOBILE BOTTOM SLIDING SHELF HANDLE (YouTube Music Style) */}
-              <div className="md:hidden border-t border-white/10 bg-[#161618]/95 backdrop-blur-2xl px-6 py-3.5 flex items-center justify-around flex-shrink-0">
+              {/* MOBILE BOTTOM SLIDING SHELF HANDLE (Frosted Glass Capsule) */}
+              <div className="md:hidden border-t border-white/10 bg-white/[0.04] backdrop-blur-2xl px-6 py-3.5 flex items-center justify-around flex-shrink-0">
                 <button
                   onClick={() => handleOpenMobileSheet("queue")}
-                  className="text-xs uppercase tracking-wider font-bold text-gray-400 hover:text-white transition-colors"
+                  className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-white/70 hover:text-white transition-colors outline-none focus:outline-none"
                 >
-                  Up next
+                  <span>Up next</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white font-mono">{queue.length}</span>
                 </button>
-                <div className="h-3 w-px bg-white/10" />
+                <div className="h-3 w-px bg-white/15" />
                 <button
                   onClick={() => handleOpenMobileSheet("lyrics")}
-                  className="text-xs uppercase tracking-wider font-bold text-gray-400 hover:text-white transition-colors"
+                  className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-white/70 hover:text-white transition-colors outline-none focus:outline-none"
                 >
-                  Lyrics
+                  <MdOutlineLyrics size={15} className="text-primary" />
+                  <span>Lyrics</span>
                 </button>
               </div>
 
@@ -389,19 +371,22 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     animate={{ y: 0 }}
                     exit={{ y: "100%" }}
                     transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                    className="md:hidden fixed inset-0 z-50 bg-[#121214] flex flex-col overflow-hidden"
+                    className="md:hidden fixed inset-0 z-50 bg-[#0B0B0E]/95 backdrop-blur-3xl flex flex-col overflow-hidden"
                   >
+                    {/* Living Apple Music Background in Expanded Sheet */}
+                    <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
+
                     {/* Top Mini Player Bar on Expanded Sheet */}
                     <div
                       onClick={() => setMobileSheetOpen(false)}
-                      className="p-3 bg-white/5 border-b border-white/10 flex items-center justify-between gap-3 cursor-pointer"
+                      className="relative z-10 p-3 bg-white/5 border-b border-white/10 flex items-center justify-between gap-3 cursor-pointer"
                     >
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           setMobileSheetOpen(false);
                         }}
-                        className="p-1 rounded-full text-gray-400 hover:text-white"
+                        className="p-1 rounded-full text-gray-400 hover:text-white outline-none focus:outline-none"
                         aria-label="Collapse sheet"
                       >
                         <MdKeyboardArrowDown size={26} />
@@ -411,7 +396,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <img
                           src={currentSong?.image || "https://placehold.co/80x80/222222/FFFFFF?text=Song"}
                           alt="Now Playing Thumbnail"
-                          className="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-white/5"
+                          className="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-white/5 shadow-md"
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-white truncate">
@@ -426,14 +411,14 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={togglePlayPause}
-                          className="p-2 rounded-full text-white hover:bg-white/10"
+                          className="p-2 rounded-full text-white hover:bg-white/10 outline-none focus:outline-none"
                           aria-label={isPlaying ? "Pause" : "Play"}
                         >
                           {isPlaying ? <FaPause size={14} /> : <FaPlay size={14} className="pl-0.5" />}
                         </button>
                         <button
                           onClick={playNextSong}
-                          className="p-2 rounded-full text-white hover:bg-white/10"
+                          className="p-2 rounded-full text-white hover:bg-white/10 outline-none focus:outline-none"
                           aria-label="Next song"
                         >
                           <MdSkipNext size={22} />
@@ -441,34 +426,37 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       </div>
                     </div>
 
-                    {/* YouTube Music Tabs (Up Next | Lyrics) */}
-                    <div className="flex items-center px-4 border-b border-white/10 bg-[#121214] flex-shrink-0">
-                      <button
-                        onClick={() => setMobileSheetTab("queue")}
-                        className={`py-3 px-4 text-xs uppercase tracking-wider font-bold transition-all relative ${
-                          mobileSheetTab === "queue" ? "text-white" : "text-gray-400 hover:text-gray-200"
-                        }`}
-                      >
-                        Up next
-                        {mobileSheetTab === "queue" && (
-                          <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-white rounded-full" />
-                        )}
-                      </button>
-                      <button
-                        onClick={() => setMobileSheetTab("lyrics")}
-                        className={`py-3 px-4 text-xs uppercase tracking-wider font-bold transition-all relative ${
-                          mobileSheetTab === "lyrics" ? "text-white" : "text-gray-400 hover:text-gray-200"
-                        }`}
-                      >
-                        Lyrics
-                        {mobileSheetTab === "lyrics" && (
-                          <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-white rounded-full" />
-                        )}
-                      </button>
+                    {/* Sleek Segmented Pill Tabs (Up Next | Lyrics) - Eliminates Clunky Box Border */}
+                    <div className="relative z-10 flex items-center justify-center py-2 px-4 border-b border-white/10 bg-black/20 backdrop-blur-md flex-shrink-0">
+                      <div className="inline-flex items-center bg-white/10 p-1 rounded-full border border-white/10 shadow-inner">
+                        <button
+                          type="button"
+                          onClick={() => setMobileSheetTab("queue")}
+                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 outline-none focus:outline-none ${
+                            mobileSheetTab === "queue"
+                              ? "bg-white text-black shadow-md"
+                              : "text-white/60 hover:text-white"
+                          }`}
+                        >
+                          Up next ({queue.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMobileSheetTab("lyrics")}
+                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${
+                            mobileSheetTab === "lyrics"
+                              ? "bg-white text-black shadow-md"
+                              : "text-white/60 hover:text-white"
+                          }`}
+                        >
+                          <MdOutlineLyrics size={14} />
+                          Lyrics
+                        </button>
+                      </div>
                     </div>
 
                     {/* Sheet Body Content */}
-                    <div className="flex-1 overflow-hidden flex flex-col min-h-0 bg-[#0E0E10]">
+                    <div className="relative z-10 flex-1 overflow-hidden flex flex-col min-h-0 bg-transparent">
                       {mobileSheetTab === "lyrics" ? (
                         <div className="flex-1 overflow-hidden flex flex-col min-h-0 relative p-2">
                           <LyricsPanel currentSong={currentSong} isCompact={false} />

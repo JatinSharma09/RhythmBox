@@ -1,11 +1,12 @@
 /**
  * Syllable-Sync ("Bini") Lyrics Provider
  * Host: lyrics-api.binimum.org
- * Fetches recording-specific word-synced lyrics with direct CORS
+ * Fetches recording-specific word-synced lyrics
  * Interface: fetch(query, signal) => Promise<LyricsSuccess | null>
  */
 
 import { parseLrc, parseTtml } from '../lyrics/parser';
+import { buildProxiedUrl } from './proxyHelper';
 
 export async function fetchBiniLyrics(query, signal) {
   const { title, artist, duration, isrc } = query;
@@ -20,7 +21,10 @@ export async function fetchBiniLyrics(query, signal) {
       if (artist) params.set('artist', artist);
     }
 
-    const res = await fetch(`https://lyrics-api.binimum.org/?${params.toString()}`, {
+    const targetUrl = `https://lyrics-api.binimum.org/?${params.toString()}`;
+    const url = buildProxiedUrl(targetUrl);
+
+    const res = await fetch(url, {
       signal,
       headers: { 'Accept': 'application/json' },
     });
@@ -53,7 +57,8 @@ export async function fetchBiniLyrics(query, signal) {
 
     if (isrcCode) {
       try {
-        const lrcRes = await fetch(`https://lrc.red/s/${isrcCode}.lrc`, { signal });
+        const lrcUrl = buildProxiedUrl(`https://lrc.red/s/${isrcCode}.lrc`);
+        const lrcRes = await fetch(lrcUrl, { signal });
         if (lrcRes.ok) {
           rawContent = await lrcRes.text();
         }
@@ -64,7 +69,8 @@ export async function fetchBiniLyrics(query, signal) {
 
     if (!rawContent && best.lyricsUrl) {
       try {
-        const urlRes = await fetch(best.lyricsUrl, { signal });
+        const proxiedLyricsUrl = buildProxiedUrl(best.lyricsUrl);
+        const urlRes = await fetch(proxiedLyricsUrl, { signal });
         if (urlRes.ok) {
           rawContent = await urlRes.text();
           isTtml = best.lyricsUrl.endsWith('.ttml') || rawContent.includes('<tt');

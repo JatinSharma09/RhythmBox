@@ -25,7 +25,6 @@ export async function fetchMusixmatchLyrics(query, signal) {
       params.set('f_subtitle_length_max_deviation', '10');
     }
 
-    // Check if an app token is configured via env
     const userToken = import.meta.env.VITE_MUSIXMATCH_TOKEN;
     if (userToken) {
       params.set('usertoken', userToken);

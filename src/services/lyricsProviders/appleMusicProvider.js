@@ -1,12 +1,26 @@
 /**
  * Apple Music Syllable-Timed Lyrics Provider
- * Mirrors: lyrics.paxsenix.org/apple-music/lyrics with song matching via itunes.apple.com/search
+ * Supports:
+ * - Direct authenticated Paxsenix API (via VITE_PAXSENIX_API_KEY)
+ * - Custom configured reverse proxy (via VITE_LYRICS_PROXY_URL or VITE_APPLE_MUSIC_LYRICS_URL)
+ * - Safe fallback: does not fire unproxied requests to discontinued/down mirrors that cause CORS 502 errors
  * Interface: fetch(query, signal) => Promise<LyricsSuccess | null>
  */
+
+import { buildProxiedUrl, isProxyConfigured } from './proxyHelper';
 
 export async function fetchAppleMusicLyrics(query, signal) {
   const { title, artist, duration } = query;
   if (!title) return null;
+
+  const apiKey = import.meta.env.VITE_PAXSENIX_API_KEY || '';
+  const customUrl = import.meta.env.VITE_APPLE_MUSIC_LYRICS_URL || '';
+  const hasProxy = isProxyConfigured();
+
+  // If no proxy, no API key, and no custom endpoint is provided, skip to avoid CORS 502 console errors
+  if (!apiKey && !customUrl && !hasProxy) {
+    return null;
+  }
 
   try {
     // 1. Match track on iTunes Search API (Direct CORS: *)
@@ -38,7 +52,6 @@ export async function fetchAppleMusicLyrics(query, signal) {
           }
         }
       }
-      // If closest track is off by more than 20 seconds, proceed with caution or reject
       if (minDiff > 20000 && results.length > 1) {
         bestMatch = results[0];
       }
@@ -47,11 +60,24 @@ export async function fetchAppleMusicLyrics(query, signal) {
     const trackId = bestMatch.trackId;
     if (!trackId) return null;
 
-    // 2. Fetch syllable-timed lyrics from Paxsenix mirror (Direct CORS: *)
-    const lyricUrl = `https://lyrics.paxsenix.org/apple-music/lyrics?id=${trackId}`;
-    const lyricRes = await fetch(lyricUrl, {
+    // 2. Fetch syllable-timed lyrics
+    let fetchUrl = '';
+    const headers = { 'Accept': 'application/json' };
+
+    if (apiKey) {
+      fetchUrl = `https://api.paxsenix.org/apple-music/lyrics?id=${trackId}`;
+      headers.Authorization = `Bearer ${apiKey}`;
+    } else if (customUrl) {
+      fetchUrl = `${customUrl}${customUrl.includes('?') ? '&' : '?'}id=${trackId}`;
+    } else if (hasProxy) {
+      fetchUrl = buildProxiedUrl(`https://lyrics.paxsenix.org/apple-music/lyrics?id=${trackId}`);
+    } else {
+      return null;
+    }
+
+    const lyricRes = await fetch(fetchUrl, {
       signal,
-      headers: { 'Accept': 'application/json' },
+      headers,
     });
 
     if (!lyricRes.ok) return null;

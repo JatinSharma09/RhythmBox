@@ -9,33 +9,9 @@
  */
 
 import api from './apiClient';
+import { cleanTrackTitle, cleanArtistName } from './lyrics/cleaner';
 
 const lyricsCache = new Map();
-
-/**
- * Clean track title for optimal database matching
- */
-export function cleanTrackTitle(title) {
-  if (!title) return '';
-  return String(title)
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/\s*\(.*?(from|feat|soundtrack|ost|remix|version|video|original).*?\)/gi, '')
-    .replace(/\s*\[.*?\]/g, '')
-    .trim();
-}
-
-/**
- * Clean artist name to primary artist
- */
-export function cleanArtistName(artist) {
-  if (!artist) return '';
-  return String(artist)
-    .split(',')[0]
-    .split('&')[0]
-    .split(' feat')[0]
-    .trim();
-}
 
 /**
  * Parse standard LRC format into sorted timestamped lines
@@ -104,43 +80,45 @@ export async function getLyrics(track) {
 
   let lyricsData = null;
 
-  // 3. Try LRCLIB exact get
+  // 3. Try LRCLIB exact get (only if both title and artist are present)
   const cleanTitle = cleanTrackTitle(title);
   const cleanArtist = cleanArtistName(artist);
 
-  try {
-    const lrclibParams = new URLSearchParams({
-      track_name: cleanTitle,
-      artist_name: cleanArtist,
-    });
-    if (duration > 0) {
-      lrclibParams.append('duration', duration.toString());
-    }
-
-    const res = await fetch(`https://lrclib.net/api/get?${lrclibParams.toString()}`, {
-      headers: { 'Accept': 'application/json' },
-    });
-
-    if (res.ok) {
-      const json = await res.json();
-      if (json.syncedLyrics) {
-        lyricsData = {
-          isSynced: true,
-          syncedLines: parseLrc(json.syncedLyrics),
-          plainLines: json.plainLyrics ? json.plainLyrics.split('\n') : [],
-          raw: json.syncedLyrics,
-        };
-      } else if (json.plainLyrics) {
-        lyricsData = {
-          isSynced: false,
-          syncedLines: [],
-          plainLines: json.plainLyrics.split('\n').map((l) => l.trim()),
-          raw: json.plainLyrics,
-        };
+  if (cleanTitle && cleanArtist) {
+    try {
+      const lrclibParams = new URLSearchParams({
+        track_name: cleanTitle,
+        artist_name: cleanArtist,
+      });
+      if (duration > 0) {
+        lrclibParams.append('duration', duration.toString());
       }
+
+      const res = await fetch(`https://lrclib.net/api/get?${lrclibParams.toString()}`, {
+        headers: { 'Accept': 'application/json' },
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        if (json.syncedLyrics) {
+          lyricsData = {
+            isSynced: true,
+            syncedLines: parseLrc(json.syncedLyrics),
+            plainLines: json.plainLyrics ? json.plainLyrics.split('\n') : [],
+            raw: json.syncedLyrics,
+          };
+        } else if (json.plainLyrics) {
+          lyricsData = {
+            isSynced: false,
+            syncedLines: [],
+            plainLines: json.plainLyrics.split('\n').map((l) => l.trim()),
+            raw: json.plainLyrics,
+          };
+        }
+      }
+    } catch (_err) {
+      // Ignore exact match error and proceed to search fallback
     }
-  } catch (err) {
-    console.warn('LRCLIB exact match failed:', err.message);
   }
 
   // 4. Try LRCLIB search fallback if exact match wasn't found

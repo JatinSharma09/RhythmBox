@@ -6,13 +6,14 @@
  */
 
 import { parseLrc, parseTtml } from '../lyrics/parser';
+import { buildProxiedUrl } from './proxyHelper';
 
 export async function fetchLrcRed(query, signal) {
   const { isrc } = query;
   if (!isrc) return null;
 
   try {
-    const lrcUrl = `https://lrc.red/s/${encodeURIComponent(isrc)}.lrc`;
+    const lrcUrl = buildProxiedUrl(`https://lrc.red/s/${encodeURIComponent(isrc)}.lrc`);
     const res = await fetch(lrcUrl, { signal });
 
     if (res.ok) {
@@ -33,7 +34,7 @@ export async function fetchLrcRed(query, signal) {
     }
 
     // Fallback: try TTML format
-    const ttmlUrl = `https://lrc.red/s/${encodeURIComponent(isrc)}.ttml`;
+    const ttmlUrl = buildProxiedUrl(`https://lrc.red/s/${encodeURIComponent(isrc)}.ttml`);
     const ttmlRes = await fetch(ttmlUrl, { signal });
     if (ttmlRes.ok) {
       const xml = await ttmlRes.text();

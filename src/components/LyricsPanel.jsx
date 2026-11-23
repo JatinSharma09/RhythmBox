@@ -289,24 +289,24 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
 
   return (
     <div className={`relative flex-1 flex flex-col h-full overflow-hidden select-none ${isCompact ? 'px-2' : ''}`}>
-      {/* Top Header Bar */}
+      {/* Top Header Bar (Apple Music Frosted Glass Capsule) */}
       <div className={`flex items-center justify-between pb-3 pt-1 border-b border-white/5 ${isCompact ? 'px-2' : 'px-4 md:px-8'}`}>
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           <MdOutlineLyrics className="text-primary h-4 w-4 md:h-5 md:w-5 flex-shrink-0" />
           <span className="text-xs md:text-sm font-bold text-white tracking-wide font-display">Lyrics</span>
           {lyrics?.isSynced && (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/15 text-primary border border-primary/25">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-semibold bg-primary/20 text-primary border border-primary/30 backdrop-blur-md">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               Synced {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
           {lyrics?.isInstrumental && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30 backdrop-blur-md">
               Instrumental
             </span>
           )}
           {lyrics && !lyrics.isSynced && !lyrics.isInstrumental && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 text-gray-300">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-white/10 text-gray-300 backdrop-blur-md">
               Plain Text {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
@@ -316,7 +316,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
         <div className="flex items-center gap-1.5 relative">
           <button
             onClick={() => refresh()}
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors"
+            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 active:bg-white/15 text-gray-300 hover:text-white transition-colors"
             title="Refresh lyrics"
             aria-label="Refresh lyrics"
           >
@@ -324,7 +324,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
           </button>
           <button
             onClick={() => setShowUploadModal(true)}
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors"
+            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 active:bg-white/15 text-gray-300 hover:text-white transition-colors"
             title="Upload custom .lrc or paste text"
             aria-label="Upload custom lyrics"
           >
@@ -336,8 +336,8 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
               e.stopPropagation();
               setShowControls((prev) => !prev);
             }}
-            className={`p-1.5 rounded-lg transition-colors ${
-              showControls ? 'bg-primary/20 text-primary' : 'bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white'
+            className={`p-2 rounded-xl transition-colors ${
+              showControls ? 'bg-primary/20 text-primary' : 'bg-white/5 hover:bg-white/10 active:bg-white/15 text-gray-300 hover:text-white'
             }`}
             title="Lyrics settings & provider"
             aria-label="Toggle settings"
@@ -350,7 +350,9 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
             <div
               ref={settingsMenuRef}
               onClick={(e) => e.stopPropagation()}
-              className="absolute top-10 right-0 z-50 w-72 md:w-80 p-4 rounded-2xl bg-[#141416]/98 border border-white/15 backdrop-blur-3xl shadow-2xl space-y-4"
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className="absolute top-11 right-0 z-50 w-72 md:w-80 p-4 rounded-2xl bg-[#141416]/98 border border-white/20 backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-4"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <span className="text-xs font-bold text-white uppercase tracking-wider">Lyrics Settings</span>
@@ -360,10 +362,11 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                     e.stopPropagation();
                     setShowControls(false);
                   }}
-                  className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                   aria-label="Close settings"
                 >
-                  <MdClose size={18} />
+                  <MdClose size={20} />
                 </button>
               </div>
 
@@ -372,7 +375,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                 <div className="flex items-center justify-between text-xs text-gray-300">
                   <span>Lyrics Provider</span>
                   {lyrics?.source && (
-                    <span className="text-[10px] text-primary font-mono">Active: {lyrics.source}</span>
+                    <span className="text-[10px] text-primary font-mono font-semibold">Active: {lyrics.source}</span>
                   )}
                 </div>
                 <select
@@ -404,7 +407,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                   step="0.05"
                   value={fontScale}
                   onChange={(e) => handleScaleChange(parseFloat(e.target.value))}
-                  className="w-full accent-primary h-1.5 bg-white/10 rounded-lg cursor-pointer"
+                  className="w-full accent-primary h-2 bg-white/10 rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -419,7 +422,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                     {syncOffsetMs !== 0 && (
                       <button
                         onClick={() => handleOffsetChange(0)}
-                        className="text-[10px] text-gray-400 hover:text-white underline"
+                        className="text-[10px] text-gray-400 hover:text-white underline cursor-pointer"
                       >
                         Reset
                       </button>
@@ -433,7 +436,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                   step="50"
                   value={syncOffsetMs}
                   onChange={(e) => handleOffsetChange(parseInt(e.target.value, 10))}
-                  className="w-full accent-primary h-1.5 bg-white/10 rounded-lg cursor-pointer"
+                  className="w-full accent-primary h-2 bg-white/10 rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -443,7 +446,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                 <button
                   type="button"
                   onClick={toggleWordByWord}
-                  className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors ${
+                  className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${
                     wordByWordMode ? 'bg-primary' : 'bg-white/20'
                   }`}
                 >
@@ -459,13 +462,17 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
         </div>
       </div>
 
-      {/* Main Lyrics Viewport */}
+      {/* Main Lyrics Viewport (Scrollbar hidden, Apple Music layout) */}
       <div
         ref={containerRef}
         onWheel={handleUserScroll}
         onTouchMove={handleUserScroll}
-        className={`flex-1 overflow-y-auto py-14 custom-scrollbar relative ${isCompact ? 'px-3' : 'px-4 md:px-8'}`}
-        style={{ fontSize: `${fontScale}rem` }}
+        className={`flex-1 overflow-y-auto py-12 no-scrollbar scrollbar-none relative ${isCompact ? 'px-3' : 'px-4 md:px-8'}`}
+        style={{
+          fontSize: `${fontScale}rem`,
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+        }}
       >
         {/* Loading Spinner State */}
         {isLoading && showSpinner && (
@@ -534,19 +541,20 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
           </div>
         )}
 
-        {/* Synchronized Lyrics List */}
+        {/* Synchronized Lyrics List (Apple Music Typography & Blur) */}
         {lyrics?.isSynced && lyrics.lines && lyrics.lines.length > 0 && (
-          <div className={`space-y-6 pb-24 ${isCompact ? 'text-center' : 'text-center md:text-left'} transition-all duration-300`}>
+          <div className={`space-y-5 md:space-y-6 pb-28 ${isCompact ? 'text-center' : 'text-center md:text-left'} transition-all duration-300`}>
             {linesToRender.map(({ line, idx }) => {
               const isActive = idx === currentLineIndex;
               const isHovered = idx === hoveredLineIndex;
 
-              // REDUCED BLUR: Inactive lines have a subtle gentle blur (1.2px)
-              // Active line or hovered line is COMPLETELY unblurred (0px)!
+              // Apple Music style blur:
+              // Non-active lines have a gentle soft blur (0.9px)
+              // Active line or hovered/touched line is completely crisp (0px)!
               let blurPx = 0;
               if (!isActive && !isHovered) {
                 if (!prefersReducedMotion) {
-                  blurPx = 1.2;
+                  blurPx = 0.9;
                 }
               }
 
@@ -562,21 +570,23 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                   onClick={() => handleLineClick(line.timeMs)}
                   onMouseEnter={() => setHoveredLineIndex(idx)}
                   onMouseLeave={() => setHoveredLineIndex(-1)}
+                  onTouchStart={() => setHoveredLineIndex(idx)}
+                  onTouchEnd={() => setHoveredLineIndex(-1)}
                   dir={isRtl ? 'rtl' : 'ltr'}
                   style={{
-                    fontSize: `${((isActive ? (isCompact ? 1.25 : 1.75) : (isCompact ? 0.95 : 1.2)) * fontScale).toFixed(2)}rem`,
-                    lineHeight: 1.35,
+                    fontSize: `${((isActive ? (isCompact ? 1.35 : 1.95) : (isCompact ? 1.05 : 1.3)) * fontScale).toFixed(2)}rem`,
+                    lineHeight: 1.45,
                     filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                    transition: 'filter 0.2s ease, opacity 0.2s ease, transform 0.2s ease, font-size 0.15s ease',
+                    transition: 'filter 0.22s ease, opacity 0.22s ease, transform 0.22s ease, font-size 0.18s ease',
                   }}
-                  className={`cursor-pointer transition-all duration-200 select-none py-1.5 md:py-2.5 ${
+                  className={`cursor-pointer select-none py-1.5 md:py-2.5 transition-all duration-200 ${
                     line.isBackground ? 'italic' : ''
                   } ${
                     isActive
-                      ? 'text-white font-extrabold scale-[1.02] origin-left opacity-100 drop-shadow-[0_0_24px_rgba(255,255,255,0.45)]'
+                      ? 'text-white font-extrabold scale-[1.02] origin-left opacity-100 drop-shadow-[0_2px_24px_rgba(255,255,255,0.4)]'
                       : isHovered
                       ? 'text-white font-bold opacity-100 scale-[1.01]'
-                      : 'text-white/60 opacity-60'
+                      : 'text-white/60 opacity-60 font-semibold hover:opacity-100'
                   }`}
                 >
                   {/* Word-by-Word Mode with Progressive Background Gradient Clip */}
@@ -588,7 +598,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                           data-syllable="true"
                           style={{
                             backgroundImage:
-                              'linear-gradient(to right, #ffffff var(--syllable-fill, 0%), rgba(255, 255, 255, 0.35) var(--syllable-fill, 0%))',
+                              'linear-gradient(to right, #ffffff var(--syllable-fill, 0%), rgba(255, 255, 255, 0.4) var(--syllable-fill, 0%))',
                             WebkitBackgroundClip: 'text',
                             WebkitTextFillColor: 'transparent',
                           }}
@@ -611,11 +621,11 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
 
         {/* Plain Text Lyrics Fallback */}
         {!lyrics?.isSynced && lyrics?.plainLyrics && (
-          <div className={`space-y-4 pb-20 ${isCompact ? 'text-center' : 'text-center md:text-left'} text-gray-300 leading-relaxed font-sans`}>
+          <div className={`space-y-4 pb-24 ${isCompact ? 'text-center' : 'text-center md:text-left'} text-gray-200 leading-relaxed font-sans`}>
             {lyrics.plainLyrics.split(/\r?\n/).map((line, pIdx) => (
               <p
                 key={pIdx}
-                style={{ fontSize: `${(1.15 * fontScale).toFixed(2)}rem` }}
+                style={{ fontSize: `${(1.2 * fontScale).toFixed(2)}rem`, lineHeight: 1.5 }}
                 className="hover:text-white transition-colors"
               >
                 {line || <br />}
@@ -683,7 +693,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                 onChange={(e) => setPastedText(e.target.value)}
                 placeholder="[00:12.50] Paste your LRC or plain text lyrics here..."
                 rows={5}
-                className="w-full p-3 rounded-xl bg-black/40 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-primary custom-scrollbar resize-none font-mono"
+                className="w-full p-3 rounded-xl bg-black/40 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-primary no-scrollbar resize-none font-mono"
               />
             </div>
 

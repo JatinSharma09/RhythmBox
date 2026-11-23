@@ -1,7 +1,6 @@
 /**
  * QQ Karaoke ("Portato") Lyrics Provider
  * Host: https://lyrics-api.boidu.dev/qq/getLyrics
- * QQ Music karaoke word timings
  * Interface: fetch(query, signal) => Promise<LyricsSuccess | null>
  */
 
@@ -31,7 +30,6 @@ export async function fetchQQKaraoke(query, signal) {
     const data = await res.json();
     if (!data) return null;
 
-    // Data may contain raw lyrics or parsed lines
     const rawLyrics = data.lyrics || data.lrc || data.qrc || data.synced;
     if (typeof rawLyrics === 'string') {
       const parsed = rawLyrics.includes('<tt') ? parseTtml(rawLyrics) : parseLrc(rawLyrics);

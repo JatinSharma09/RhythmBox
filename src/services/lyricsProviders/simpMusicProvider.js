@@ -1,7 +1,6 @@
 /**
  * SimpMusic ("Video-Match") Lyrics Provider
  * Host: https://api-lyrics.simpmusic.org/v1/
- * Matches on the playing track / video
  * Interface: fetch(query, signal) => Promise<LyricsSuccess | null>
  */
 

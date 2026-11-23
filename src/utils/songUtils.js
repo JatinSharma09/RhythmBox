@@ -5,13 +5,28 @@
 
 export function extractAudioUrl(raw) {
   if (!raw) return "";
-  if (typeof raw.url === "string" && raw.url) return raw.url;
+
+  // 1. Check downloadUrl array first (preferred: contains direct CDN audio files from JioSaavn API)
   if (Array.isArray(raw.downloadUrl) && raw.downloadUrl.length > 0) {
-    // Prefer highest available bitrate (usually index 4 or the last item)
     for (let i = raw.downloadUrl.length - 1; i >= 0; i--) {
-      if (raw.downloadUrl[i]?.url) return raw.downloadUrl[i].url;
+      const item = raw.downloadUrl[i];
+      const u = typeof item === "string" ? item : item?.url;
+      if (u && typeof u === "string" && !u.includes("jiosaavn.com/song") && !u.includes("jiosaavn.com/album")) {
+        return u;
+      }
     }
   }
+
+  // 2. Direct audio URL (must be an actual audio stream, NOT a jiosaavn.com webpage)
+  if (typeof raw.url === "string" && raw.url) {
+    if (!raw.url.includes("jiosaavn.com/song") && !raw.url.includes("jiosaavn.com/album")) {
+      return raw.url;
+    }
+  }
+
+  if (typeof raw.audioUrl === "string" && raw.audioUrl) return raw.audioUrl;
+  if (typeof raw.media_url === "string" && raw.media_url) return raw.media_url;
+
   return "";
 }
 
@@ -44,6 +59,7 @@ export function normalizeSong(raw) {
     album: (typeof raw.album === "object" ? raw.album?.name : raw.album) || "RhythmBox",
     image: extractImageUrl(raw) || "https://placehold.co/170x170/222222/FFFFFF?text=Song",
     url: extractAudioUrl(raw),
-    duration: raw.duration || 0,
+    duration: Number(raw.duration) || 0,
+    downloadUrl: Array.isArray(raw.downloadUrl) ? raw.downloadUrl : undefined,
   };
 }

@@ -1,7 +1,6 @@
 /**
  * Kugou Lyrics Provider
  * Host: lyrics.kugou.com/search and lyrics.kugou.com/download
- * KRC / LRC format
  * Interface: fetch(query, signal) => Promise<LyricsSuccess | null>
  */
 

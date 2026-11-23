@@ -1,9 +1,11 @@
 /**
  * Unison Community Lyrics Provider
+ * Host: https://unison.boidu.dev/lyrics
  * Interface: fetch(query, signal) => Promise<LyricsSuccess | null>
  */
 
 import { parseLrc } from '../lyrics/parser';
+import { buildProxiedUrl } from './proxyHelper';
 
 export async function fetchUnison(query, signal) {
   const { title, artist } = query;
@@ -15,7 +17,10 @@ export async function fetchUnison(query, signal) {
       artist: artist || '',
     });
 
-    const res = await fetch(`https://unison.boidu.dev/lyrics?${params.toString()}`, {
+    const targetUrl = `https://unison.boidu.dev/lyrics?${params.toString()}`;
+    const url = buildProxiedUrl(targetUrl);
+
+    const res = await fetch(url, {
       signal,
       headers: { 'Accept': 'application/json' },
     });

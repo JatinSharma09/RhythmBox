@@ -5,6 +5,7 @@
  */
 
 import { parseLrc } from '../lyrics/parser';
+import { buildProxiedUrl } from './proxyHelper';
 
 const MIRRORS = [
   'https://lyricsplus.binimum.org',
@@ -23,7 +24,10 @@ export async function fetchLyricsPlus(query, signal) {
         duration: duration ? String(Math.round(duration)) : '',
       });
 
-      const res = await fetch(`${mirror}/lyrics?${searchParams.toString()}`, {
+      const targetUrl = `${mirror}/lyrics?${searchParams.toString()}`;
+      const url = buildProxiedUrl(targetUrl);
+
+      const res = await fetch(url, {
         signal,
         headers: { 'Accept': 'application/json' },
       });
