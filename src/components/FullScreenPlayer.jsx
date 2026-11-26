@@ -62,6 +62,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState("queue"); // "queue" | "lyrics"
   const [queueFilter, setQueueFilter] = useState("all");
+  const bgVisualizer = typeof window !== "undefined" ? localStorage.getItem("rhythmbox_bg_visualizer") || "apple-music" : "apple-music";
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -111,7 +112,9 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
             className="fixed inset-0 z-50 bg-[#09090B] select-none overflow-hidden"
           >
             {/* Apple Music Style Dynamic Animated Fluid Mesh Background */}
-            <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
+            {bgVisualizer !== "minimal-dark" && (
+              <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
+            )}
 
             {/* Content Container */}
             <div className="relative z-10 h-full flex flex-col justify-between">
@@ -374,7 +377,9 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     className="md:hidden fixed inset-0 z-50 bg-[#0B0B0E]/95 backdrop-blur-3xl flex flex-col overflow-hidden"
                   >
                     {/* Living Apple Music Background in Expanded Sheet */}
-                    <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
+                    {bgVisualizer !== "minimal-dark" && (
+                      <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
+                    )}
 
                     {/* Top Mini Player Bar on Expanded Sheet */}
                     <div

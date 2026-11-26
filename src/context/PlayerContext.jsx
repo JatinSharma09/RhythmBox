@@ -700,6 +700,21 @@ export const PlayerProvider = ({ children }) => {
         case "KeyM":
           setVolume(volume > 0 ? 0 : 1);
           break;
+        case "KeyJ":
+          audioEngine.seek(Math.max(0, (audioEngine.currentTime || 0) - 5));
+          break;
+        case "KeyL":
+          audioEngine.seek(Math.min(audioEngine.duration || Infinity, (audioEngine.currentTime || 0) + 5));
+          break;
+        case "KeyN":
+          playNextSong();
+          break;
+        case "KeyP":
+          playPreviousSong();
+          break;
+        case "KeyF":
+          setIsFullScreen((prev) => !prev);
+          break;
         default:
           break;
       }

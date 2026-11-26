@@ -3,6 +3,7 @@ import audioEngine from '../services/audioEngine';
 import useLyrics from '../hooks/useLyrics';
 import { activeLineIndex, isRtlText } from '../services/lyrics/parser';
 import { AVAILABLE_PROVIDERS } from '../services/lyricsProviders';
+import { settingsManager, FONT_SIZE_TO_SCALE } from '../services/settingsManager';
 import {
   MdOutlineLyrics,
   MdRefresh,
@@ -26,11 +27,13 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
     setCustomLyrics,
   } = useLyrics(currentSong);
 
-  // Settings with localStorage persistence
+  // Settings with localStorage & settingsManager persistence
   const [fontScale, setFontScale] = useState(() => {
     try {
       const s = localStorage.getItem('rhythmbox_lyrics_scale');
-      return s ? parseFloat(s) : 1.0;
+      if (s) return parseFloat(s);
+      const settings = settingsManager.getSettings();
+      return FONT_SIZE_TO_SCALE[settings.lyricsFontSize] || 1.0;
     } catch {
       return 1.0;
     }
@@ -80,12 +83,49 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }, []);
 
+  // Live synchronization with Settings page
+  useEffect(() => {
+    const unsub = settingsManager.subscribe((newSettings) => {
+      if (typeof newSettings.lyricsScale === 'number' && newSettings.lyricsScale !== fontScale) {
+        setFontScale(newSettings.lyricsScale);
+      } else if (newSettings.lyricsFontSize) {
+        const mapped = FONT_SIZE_TO_SCALE[newSettings.lyricsFontSize];
+        if (mapped && mapped !== fontScale) {
+          setFontScale(mapped);
+        }
+      }
+      if (typeof newSettings.karaokeHighlight === 'boolean') {
+        setWordByWordMode(newSettings.karaokeHighlight);
+      }
+      if (newSettings.lyricsProvider && newSettings.lyricsProvider !== preferredProvider) {
+        changeProvider(newSettings.lyricsProvider);
+      }
+    });
+
+    const handleStorage = (e) => {
+      if (e.key === 'rhythmbox_lyrics_scale' && e.newValue) {
+        const val = parseFloat(e.newValue);
+        if (!isNaN(val)) setFontScale(val);
+      }
+      if (e.key === 'rhythmbox_lyrics_word_by_word' && e.newValue !== null) {
+        setWordByWordMode(e.newValue === 'true');
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      unsub();
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [fontScale, preferredProvider, changeProvider]);
+
   // Save settings
   const handleScaleChange = (scale) => {
     const val = Math.max(0.75, Math.min(1.6, scale));
     setFontScale(val);
     try {
       localStorage.setItem('rhythmbox_lyrics_scale', val.toString());
+      settingsManager.setSetting('lyricsScale', val);
     } catch {
       // Ignore localStorage write error
     }
@@ -106,6 +146,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
       const next = !prev;
       try {
         localStorage.setItem('rhythmbox_lyrics_word_by_word', next.toString());
+        settingsManager.setSetting('karaokeHighlight', next);
       } catch {
         // Ignore localStorage write error
       }

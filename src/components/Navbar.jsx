@@ -1,5 +1,5 @@
 import React from 'react';
-import { MdSearch } from 'react-icons/md';
+import { MdSearch, MdSettings } from 'react-icons/md';
 import { useNavigate } from 'react-router-dom';
 
 const Navbar = () => {
@@ -35,8 +35,19 @@ const Navbar = () => {
       </div>
 
       {/* Right Side Actions */}
-      <div className="flex items-center gap-4">
-        <button className="hidden md:flex items-center justify-center w-10 h-10 rounded-full bg-surface hover:bg-white/10 transition-colors border border-white/5">
+      <div className="flex items-center gap-2">
+        <button 
+          onClick={() => navigate('/settings')}
+          aria-label="Settings"
+          className="flex items-center justify-center w-10 h-10 rounded-full bg-surface/50 hover:bg-white/10 text-gray-300 hover:text-white transition-colors border border-white/5 cursor-pointer"
+        >
+          <MdSettings size={20} />
+        </button>
+        <button 
+          onClick={() => navigate('/settings')}
+          aria-label="Profile and settings"
+          className="hidden md:flex items-center justify-center w-10 h-10 rounded-full bg-surface hover:bg-white/10 transition-colors border border-white/5 cursor-pointer"
+        >
           <span className="font-bold text-xs text-primary">JS</span>
         </button>
       </div>

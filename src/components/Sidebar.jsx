@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import { 
   MdHomeFilled, 
@@ -9,12 +9,14 @@ import {
   MdChevronLeft,
   MdHistory,
   MdFavorite,
-  MdRecommend
+  MdRecommend,
+  MdSettings,
 } from 'react-icons/md';
 
 const Sidebar = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   const navItems = [
     { path: '/', icon: MdHomeFilled, label: 'Home' },
@@ -23,6 +25,11 @@ const Sidebar = () => {
     { path: '/playlists', icon: MdLibraryMusic, label: 'Playlists' },
     { path: '/favorites', icon: MdFavorite, label: 'Favorites' },
     { path: '/history', icon: MdHistory, label: 'History' },
+  ];
+
+  const desktopNavItems = [
+    ...navItems,
+    { path: '/settings', icon: MdSettings, label: 'Settings' },
   ];
 
   const isActive = (path) => location.pathname === path;
@@ -60,7 +67,7 @@ const Sidebar = () => {
 
         {/* Navigation */}
         <div className="flex-1 px-3 py-4 space-y-2">
-          {navItems.map((item) => (
+          {desktopNavItems.map((item) => (
             <Link to={item.path} key={item.path} aria-label={item.label}>
               <div
                 className={`flex items-center gap-4 p-3 rounded-xl transition-all duration-200 group relative overflow-hidden ${
@@ -97,7 +104,11 @@ const Sidebar = () => {
 
         {/* User Profile (Collapsed/Expanded) */}
         <div className="p-4 border-t border-white/5">
-          <div className={`flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors ${isCollapsed ? 'justify-center' : ''}`}>
+          <div 
+            onClick={() => navigate('/settings')}
+            title="Open Settings"
+            className={`flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors ${isCollapsed ? 'justify-center' : ''}`}
+          >
             <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary to-secondary flex items-center justify-center text-xs font-bold text-white">
               JS
             </div>

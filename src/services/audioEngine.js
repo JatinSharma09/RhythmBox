@@ -10,8 +10,19 @@
 
 class AudioEngine {
   constructor() {
-    this.audio = new Audio();
-    this.audio.preload = 'auto';
+    this.audio = typeof Audio !== 'undefined' ? new Audio() : {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      play: async () => {},
+      pause: () => {},
+      load: () => {},
+      src: '',
+      currentTime: 0,
+      duration: 0,
+    };
+    if (typeof Audio !== 'undefined') {
+      this.audio.preload = 'auto';
+    }
 
     // Playback settings
     this.targetVolume = 1.0;

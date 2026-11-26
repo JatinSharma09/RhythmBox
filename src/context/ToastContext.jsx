@@ -21,13 +21,23 @@ export const ToastProvider = ({ children }) => {
     }, []);
 
     const addToast = useCallback((message, type = 'success', duration = 3000) => {
-        const id = Date.now() + Math.random();
-        setToasts((prev) => [...prev, { id, message, type, duration }]);
+        let msg = message;
+        let toastType = type;
+        let toastDuration = duration;
 
-        if (duration) {
+        if (typeof message === 'object' && message !== null) {
+            msg = message.description || message.title || message.message || 'Notification';
+            toastType = message.type || type;
+            toastDuration = message.duration || duration;
+        }
+
+        const id = Date.now() + Math.random();
+        setToasts((prev) => [...prev, { id, message: String(msg), type: toastType, duration: toastDuration }]);
+
+        if (toastDuration) {
             setTimeout(() => {
                 removeToast(id);
-            }, duration);
+            }, toastDuration);
         }
     }, [removeToast]);
 
@@ -35,10 +45,10 @@ export const ToastProvider = ({ children }) => {
         <ToastContext.Provider value={{ addToast, removeToast }}>
             {children}
             {typeof document !== 'undefined' && createPortal(
-                <div 
-                    role="status" 
-                    aria-live="polite" 
-                    className="fixed bottom-24 right-4 z-50 flex flex-col gap-2 pointer-events-none"
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="fixed bottom-20 sm:bottom-24 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
                 >
                     <AnimatePresence>
                         {toasts.map((toast) => (
@@ -69,8 +79,8 @@ const ToastItem = ({ toast, onClose }) => {
         >
             {icons[toast.type] || icons.info}
             <p className="text-sm font-medium flex-1 truncate">{toast.message}</p>
-            <button 
-                onClick={onClose} 
+            <button
+                onClick={onClose}
                 aria-label="Close notification"
                 className="text-gray-400 hover:text-white transition-colors p-1"
             >

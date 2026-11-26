@@ -3,17 +3,68 @@
  * Safe data normalization across raw API responses, search results, and localStorage
  */
 
-export function extractAudioUrl(raw) {
+export const AUDIO_QUALITIES = [
+  { id: "320kbps", label: "High Fidelity (320 kbps)", description: "Best audio resolution & detail" },
+  { id: "160kbps", label: "Standard (160 kbps)", description: "Smooth streaming & balanced data" },
+  { id: "96kbps", label: "Data Saver (96 kbps)", description: "Fastest loading on low bandwidth" },
+];
+
+export function getSavedAudioQuality() {
+  try {
+    return localStorage.getItem("rhythmbox_audio_quality") || "320kbps";
+  } catch {
+    return "320kbps";
+  }
+}
+
+export function extractAudioUrl(raw, preferredQuality) {
   if (!raw) return "";
+
+  const target = preferredQuality || getSavedAudioQuality();
 
   // 1. Check downloadUrl array first (preferred: contains direct CDN audio files from JioSaavn API)
   if (Array.isArray(raw.downloadUrl) && raw.downloadUrl.length > 0) {
-    for (let i = raw.downloadUrl.length - 1; i >= 0; i--) {
-      const item = raw.downloadUrl[i];
+    const validItems = raw.downloadUrl.filter((item) => {
       const u = typeof item === "string" ? item : item?.url;
-      if (u && typeof u === "string" && !u.includes("jiosaavn.com/song") && !u.includes("jiosaavn.com/album")) {
-        return u;
+      return u && typeof u === "string" && !u.includes("jiosaavn.com/song") && !u.includes("jiosaavn.com/album");
+    });
+
+    if (validItems.length > 0) {
+      // Look for exact bitrate match (e.g., quality: "320kbps")
+      const exactMatch = validItems.find((item) => {
+        if (typeof item === "object" && item?.quality) {
+          return item.quality.toLowerCase().replace(/\s+/g, "") === target.toLowerCase().replace(/\s+/g, "");
+        }
+        return false;
+      });
+
+      if (exactMatch) {
+        return typeof exactMatch === "string" ? exactMatch : exactMatch.url;
       }
+
+      // If user selected 96kbps Data Saver, prefer lower bitrate
+      if (target === "96kbps") {
+        const saver = validItems.find((item) => {
+          const q = item?.quality?.toLowerCase() || "";
+          return q.includes("96") || q.includes("48") || q.includes("12");
+        });
+        if (saver) return typeof saver === "string" ? saver : saver.url;
+        const first = validItems[0];
+        return typeof first === "string" ? first : first.url;
+      }
+
+      // If user selected 160kbps Standard
+      if (target === "160kbps") {
+        const std = validItems.find((item) => {
+          const q = item?.quality?.toLowerCase() || "";
+          return q.includes("160");
+        });
+        if (std) return typeof std === "string" ? std : std.url;
+      }
+
+      // Default fallback: return highest quality (last item)
+      const highest = validItems[validItems.length - 1];
+      return typeof highest === "string" ? highest : highest.url;
     }
   }
 
