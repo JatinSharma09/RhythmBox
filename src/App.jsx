@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { PlayerProvider } from "./context/PlayerContext";
 import Sidebar from "./components/Sidebar";
@@ -14,7 +14,6 @@ const Explore = lazy(() => import("./pages/Explore"));
 const Playlists = lazy(() => import("./pages/Playlists"));
 const History = lazy(() => import("./pages/History"));
 const Favorites = lazy(() => import("./pages/Favorites"));
-const ForYou = lazy(() => import("./pages/ForYou"));
 const PlaylistDetail = lazy(() => import("./pages/PlaylistDetail"));
 const ArtistDetail = lazy(() => import("./pages/ArtistDetail"));
 const AlbumDetail = lazy(() => import("./pages/AlbumDetail"));
@@ -45,7 +44,7 @@ const App = () => {
                     <Route path="/playlists" element={<Playlists />} />
                     <Route path="/history" element={<History />} />
                     <Route path="/favorites" element={<Favorites />} />
-                    <Route path="/foryou" element={<ForYou />} />
+                    <Route path="/foryou" element={<Navigate to="/" replace />} />
                     <Route path="/playlist/:id" element={<PlaylistDetail />} />
                     <Route path="/artist/:id" element={<ArtistDetail />} />
                     <Route path="/album/:id" element={<AlbumDetail />} />

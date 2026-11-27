@@ -301,15 +301,17 @@ export const PlayerProvider = ({ children }) => {
     });
   }, [addToast]);
 
-  const createPlaylist = useCallback((name, initialSongs = []) => {
+  const createPlaylist = useCallback((name, initialSongs = [], description = "") => {
     const trimmed = name?.trim();
     if (!trimmed) return null;
     const normalizedInitial = Array.isArray(initialSongs)
       ? initialSongs.map(normalizeSong).filter((s) => s && s.url)
       : [];
     const newPlaylist = {
-      id: Date.now().toString(),
+      id: `custom-${Date.now()}`,
       name: trimmed,
+      description: description?.trim() || "",
+      createdAt: Date.now(),
       songs: normalizedInitial,
     };
     setPlaylists((prev) => [...prev, newPlaylist]);
@@ -319,15 +321,17 @@ export const PlayerProvider = ({ children }) => {
 
   const addToPlaylist = useCallback((playlistId, song) => {
     if (!song || !playlistId) return;
+    const norm = normalizeSong(song);
+    if (!norm) return;
     setPlaylists((prev) =>
       prev.map((pl) => {
         if (pl.id === playlistId) {
-          const exists = pl.songs.some((s) => s.id === song.id);
+          const exists = pl.songs.some((s) => String(s.id) === String(norm.id));
           if (exists) {
             addToast("Song already in playlist", "info");
             return pl;
           }
-          return { ...pl, songs: [...pl.songs, song] };
+          return { ...pl, songs: [...pl.songs, norm] };
         }
         return pl;
       })
@@ -339,15 +343,72 @@ export const PlayerProvider = ({ children }) => {
     setPlaylists((prev) =>
       prev.map((pl) =>
         pl.id === playlistId
-          ? { ...pl, songs: pl.songs.filter((s) => s.id !== songId) }
+          ? { ...pl, songs: pl.songs.filter((s) => String(s.id) !== String(songId)) }
           : pl
       )
     );
+    addToast("Removed from playlist", "info");
+  }, [addToast]);
+
+  const renamePlaylist = useCallback((playlistId, newName, newDescription) => {
+    const trimmed = newName?.trim();
+    if (!trimmed || !playlistId) return;
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId
+          ? {
+              ...pl,
+              name: trimmed,
+              description:
+                newDescription !== undefined ? String(newDescription).trim() : pl.description || "",
+            }
+          : pl
+      )
+    );
+    addToast(`Playlist updated to "${trimmed}"`, "success");
+  }, [addToast]);
+
+  const reorderPlaylistSongs = useCallback((playlistId, oldIndex, newIndex) => {
+    if (oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
+    setPlaylists((prev) =>
+      prev.map((pl) => {
+        if (pl.id !== playlistId || !Array.isArray(pl.songs)) return pl;
+        if (oldIndex >= pl.songs.length || newIndex >= pl.songs.length) return pl;
+        const nextSongs = [...pl.songs];
+        const [moved] = nextSongs.splice(oldIndex, 1);
+        nextSongs.splice(newIndex, 0, moved);
+        return { ...pl, songs: nextSongs };
+      })
+    );
   }, []);
+
+  const duplicatePlaylist = useCallback((sourcePlaylistOrId) => {
+    let source = null;
+    if (typeof sourcePlaylistOrId === "string") {
+      source = playlists.find((pl) => pl.id === sourcePlaylistOrId);
+    } else if (sourcePlaylistOrId && typeof sourcePlaylistOrId === "object") {
+      source = sourcePlaylistOrId;
+    }
+    if (!source) return null;
+
+    const copyName = `${cleanTitle(source.name || "Playlist")} (Copy)`;
+    const normalizedSongs = (source.songs || []).map(normalizeSong).filter((s) => s && s.url);
+    const cloned = {
+      id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      name: copyName,
+      description: source.description || "",
+      createdAt: Date.now(),
+      songs: normalizedSongs,
+    };
+    setPlaylists((prev) => [...prev, cloned]);
+    addToast(`Saved "${copyName}" to Your Library`, "success");
+    return cloned;
+  }, [playlists, cleanTitle, addToast]);
 
   const deletePlaylist = useCallback((playlistId) => {
     setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
-  }, []);
+    addToast("Playlist deleted", "info");
+  }, [addToast]);
 
   const addToSearchHistory = useCallback((query) => {
     const trimmed = query?.trim();
@@ -913,6 +974,9 @@ export const PlayerProvider = ({ children }) => {
     createPlaylist,
     addToPlaylist,
     removeFromPlaylist,
+    renamePlaylist,
+    reorderPlaylistSongs,
+    duplicatePlaylist,
     deletePlaylist,
     addToSearchHistory,
     removeFromSearchHistory,
@@ -941,6 +1005,9 @@ export const PlayerProvider = ({ children }) => {
     createPlaylist,
     addToPlaylist,
     removeFromPlaylist,
+    renamePlaylist,
+    reorderPlaylistSongs,
+    duplicatePlaylist,
     deletePlaylist,
     addToSearchHistory,
     removeFromSearchHistory,

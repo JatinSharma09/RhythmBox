@@ -353,6 +353,22 @@ export const api = {
   },
 
   /**
+   * Batch fetch song metadata (including duration) for multiple song IDs
+   */
+  async getSongsByIds(ids = []) {
+    const cleanIds = (ids || [])
+      .map((id) => String(id).trim())
+      .filter((id) => id && !id.startsWith("custom-") && !id.startsWith("shared-") && !id.startsWith("mix-"))
+      .slice(0, 50);
+    if (cleanIds.length === 0) return [];
+    const res = await request('/songs', {
+      params: { ids: cleanIds.join(',') },
+      ttl: 60 * 60 * 1000,
+    });
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  /**
    * Fetch song lyrics by ID
    */
   async getSongLyrics(id) {

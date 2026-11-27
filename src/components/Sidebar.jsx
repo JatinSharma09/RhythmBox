@@ -9,7 +9,6 @@ import {
   MdChevronLeft,
   MdHistory,
   MdFavorite,
-  MdRecommend,
   MdSettings,
   MdOfflinePin,
 } from 'react-icons/md';
@@ -22,7 +21,6 @@ const Sidebar = () => {
   const navItems = [
     { path: '/', icon: MdHomeFilled, label: 'Home' },
     { path: '/explore', icon: MdExplore, label: 'Explore' },
-    { path: '/foryou', icon: MdRecommend, label: 'For You' },
     { path: '/playlists', icon: MdLibraryMusic, label: 'Playlists' },
     { path: '/favorites', icon: MdFavorite, label: 'Favorites' },
     { path: '/history', icon: MdHistory, label: 'History' },

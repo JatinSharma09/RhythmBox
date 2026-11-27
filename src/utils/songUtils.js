@@ -116,6 +116,20 @@ export function extractAlbumId(raw) {
   return "";
 }
 
+export function parseDurationSeconds(val) {
+  if (typeof val === "number" && Number.isFinite(val)) return Math.max(0, Math.round(val));
+  if (typeof val === "string" && val.trim()) {
+    if (val.includes(":")) {
+      const parts = val.split(":").map(Number);
+      if (parts.length === 2 && !parts.some(isNaN)) return parts[0] * 60 + parts[1];
+      if (parts.length === 3 && !parts.some(isNaN)) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+    const n = Number(val);
+    if (Number.isFinite(n)) return Math.max(0, Math.round(n));
+  }
+  return 0;
+}
+
 export function normalizeSong(raw) {
   if (!raw) return null;
   return {
@@ -127,7 +141,7 @@ export function normalizeSong(raw) {
     albumId: extractAlbumId(raw),
     image: extractImageUrl(raw) || "https://placehold.co/170x170/222222/FFFFFF?text=Song",
     url: extractAudioUrl(raw),
-    duration: Number(raw.duration) || 0,
+    duration: parseDurationSeconds(raw.duration),
     downloadUrl: Array.isArray(raw.downloadUrl) ? raw.downloadUrl : undefined,
   };
 }
