@@ -2,8 +2,10 @@ import React, { useContext, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PlayerContext } from "../context/PlayerContext";
 import api from "../services/apiClient";
-import { FaPlay, FaArrowLeft, FaSpinner } from "react-icons/fa";
-import { MdShuffle, MdPlayArrow } from "react-icons/md";
+import { normalizeSong } from "../utils/songUtils";
+import SongContextMenu from "../components/SongContextMenu";
+import { FaSpinner } from "react-icons/fa";
+import { MdShuffle, MdPlayArrow, MdMoreVert } from "react-icons/md";
 
 const PlaylistDetail = () => {
   const { id } = useParams();
@@ -14,6 +16,7 @@ const PlaylistDetail = () => {
   const [playlist, setPlaylist] = useState(location.state?.playlist || null);
   const [loading, setLoading] = useState(!location.state?.playlist);
   const [error, setError] = useState(null);
+  const [menuState, setMenuState] = useState({ open: false, song: null, rect: null });
 
   useEffect(() => {
     if (!playlist && id) {
@@ -66,26 +69,12 @@ const PlaylistDetail = () => {
   }
 
   const handlePlaySong = (song) => {
-    playSong({
-      id: song.id,
-      title: song.name,
-      artist: song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown Artist",
-      album: song.album?.name || "",
-      image: song.image?.[2]?.url || song.image?.[0]?.url,
-      url: song.downloadUrl?.[4]?.url || song.downloadUrl?.[0]?.url,
-    });
+    playSong(normalizeSong(song));
   };
 
   const handlePlayAll = () => {
     if (playlist.songs?.length > 0) {
-      const normalizedSongs = playlist.songs.map(song => ({
-        id: song.id,
-        title: song.name,
-        artist: song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown Artist",
-        album: song.album?.name || "",
-        image: song.image?.[2]?.url || song.image?.[0]?.url,
-        url: song.downloadUrl?.[4]?.url || song.downloadUrl?.[0]?.url,
-      }));
+      const normalizedSongs = playlist.songs.map(normalizeSong).filter(Boolean);
       setQueue(normalizedSongs);
       playSong(normalizedSongs[0]);
     }
@@ -93,14 +82,7 @@ const PlaylistDetail = () => {
 
   const handleShufflePlay = () => {
     if (playlist.songs?.length > 0) {
-      const normalizedSongs = playlist.songs.map(song => ({
-        id: song.id,
-        title: song.name,
-        artist: song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown Artist",
-        album: song.album?.name || "",
-        image: song.image?.[2]?.url || song.image?.[0]?.url,
-        url: song.downloadUrl?.[4]?.url || song.downloadUrl?.[0]?.url,
-      }));
+      const normalizedSongs = playlist.songs.map(normalizeSong).filter(Boolean);
       const shuffled = [...normalizedSongs].sort(() => Math.random() - 0.5);
       setQueue(shuffled);
       playSong(shuffled[0]);
@@ -207,10 +189,27 @@ const PlaylistDetail = () => {
                 </p>
               </div>
 
-              {/* Duration */}
-              <span className="text-gray-500 text-xs tabular-nums">
-                {song.duration ? `${Math.floor(song.duration / 60)}:${(song.duration % 60).toString().padStart(2, '0')}` : ''}
-              </span>
+              {/* Duration & Context Menu */}
+              <div className="flex items-center gap-2">
+                <span className="text-gray-500 text-xs tabular-nums">
+                  {song.duration ? `${Math.floor(song.duration / 60)}:${(song.duration % 60).toString().padStart(2, '0')}` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuState({
+                      open: true,
+                      song: normalizeSong(song),
+                      rect: e.currentTarget.getBoundingClientRect(),
+                    });
+                  }}
+                  aria-label={`Options for ${cleanTitle(song.name)}`}
+                  className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <MdMoreVert size={18} />
+                </button>
+              </div>
             </div>
           ))}
 
@@ -221,6 +220,13 @@ const PlaylistDetail = () => {
           )}
         </div>
       </div>
+
+      <SongContextMenu
+        songData={menuState.song}
+        isOpen={menuState.open}
+        anchorRect={menuState.rect}
+        onClose={() => setMenuState({ open: false, song: null, rect: null })}
+      />
     </div>
   );
 };

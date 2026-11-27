@@ -352,7 +352,7 @@ class SettingsManager {
         const cacheKeys = await caches.keys();
         await Promise.all(
           cacheKeys
-            .filter((name) => !name.includes("precache")) // Keep app shell precache so app stays offline capable
+            .filter((name) => !name.includes("precache") && !name.startsWith("rhythmbox-offline-")) // Keep app shell & user offline downloads safe
             .map((name) => caches.delete(name))
         );
       }

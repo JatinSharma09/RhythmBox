@@ -1,9 +1,9 @@
 import React from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { MdDragHandle } from 'react-icons/md';
+import { MdDragHandle, MdClose } from 'react-icons/md';
 
-const SortableFullScreenQueueItem = ({ song, isCurrent, playSong, cleanTitle }) => {
+const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTitle, onRemove }) => {
   const {
     attributes,
     listeners,
@@ -79,6 +79,21 @@ const SortableFullScreenQueueItem = ({ song, isCurrent, playSong, cleanTitle }) 
           </p>
         </div>
       </div>
+
+      {/* Remove from Queue */}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(index);
+          }}
+          className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex-shrink-0"
+          aria-label={`Remove ${title} from queue`}
+        >
+          <MdClose size={18} />
+        </button>
+      )}
     </div>
   );
 };

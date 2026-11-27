@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { settingsManager } from "./settingsManager";
 import { sleepTimer } from "./sleepTimer";
-import { extractAudioUrl } from "../utils/songUtils";
+import { offlineDownloads, buildDeviceFilename, sanitizeFilename } from "./offlineDownloads";
+import { extractAudioUrl, normalizeSong } from "../utils/songUtils";
 
 // Mock localStorage for Vitest node environment
 const storageStore = new Map();
@@ -172,5 +173,62 @@ describe("sleepTimer", () => {
     const cancelled = sleepTimer.getState();
     expect(cancelled.isActive).toBe(false);
     expect(cancelled.mode).toBe(null);
+  });
+});
+
+describe("normalizeSong metadata preservation", () => {
+  it("preserves artistId and albumId from raw API objects", () => {
+    const raw = {
+      id: "song_99",
+      name: "Test Track",
+      duration: 215,
+      album: { id: "alb_42", name: "Test Album" },
+      artists: {
+        primary: [{ id: "art_77", name: "Arijit Singh" }],
+      },
+      downloadUrl: [{ quality: "320kbps", url: "https://cdn.example.com/99.mp4" }],
+    };
+
+    const norm = normalizeSong(raw);
+    expect(norm.id).toBe("song_99");
+    expect(norm.artist).toBe("Arijit Singh");
+    expect(norm.artistId).toBe("art_77");
+    expect(norm.album).toBe("Test Album");
+    expect(norm.albumId).toBe("alb_42");
+    expect(norm.url).toBe("https://cdn.example.com/99.mp4");
+  });
+});
+
+describe("offlineDownloads service", () => {
+  it("formats byte sizes cleanly", () => {
+    expect(offlineDownloads.formatBytes(0)).toBe("0 B");
+    expect(offlineDownloads.formatBytes(512)).toBe("512 B");
+    expect(offlineDownloads.formatBytes(2048)).toBe("2.0 KB");
+    expect(offlineDownloads.formatBytes(5 * 1024 * 1024)).toBe("5.00 MB");
+  });
+
+  it("reports idle download state for non-downloaded tracks", () => {
+    const st = offlineDownloads.getDownloadState("non_existent_track");
+    expect(st.status).toBe("idle");
+    expect(st.progress).toBe(0);
+    expect(offlineDownloads.isDownloaded("non_existent_track")).toBe(false);
+  });
+
+  it("exposes valid snapshot structure", () => {
+    const snap = offlineDownloads.getSnapshot();
+    expect(Array.isArray(snap.downloads)).toBe(true);
+    expect(Array.isArray(snap.active)).toBe(true);
+    expect(typeof snap.totalBytes).toBe("number");
+    expect(typeof snap.count).toBe("number");
+  });
+
+  it("sanitizes and formats device export filenames properly", () => {
+    expect(sanitizeFilename('Song: "Hit" / Live?')).toBe("Song Hit Live");
+    expect(
+      buildDeviceFilename({ title: "Tum Hi Ho &amp; More", artist: "Arijit Singh" })
+    ).toBe("Tum Hi Ho & More - Arijit Singh.m4a");
+    expect(
+      buildDeviceFilename({ title: "Instrumental", artist: "Unknown Artist" })
+    ).toBe("Instrumental.m4a");
   });
 });

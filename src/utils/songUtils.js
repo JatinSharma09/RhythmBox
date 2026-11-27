@@ -101,13 +101,30 @@ export function extractArtistName(raw) {
   return "Unknown Artist";
 }
 
+export function extractArtistId(raw) {
+  if (!raw) return "";
+  if (raw.artistId) return String(raw.artistId);
+  if (raw.artists?.primary?.[0]?.id) return String(raw.artists.primary[0].id);
+  if (raw.artists?.all?.[0]?.id) return String(raw.artists.all[0].id);
+  return "";
+}
+
+export function extractAlbumId(raw) {
+  if (!raw) return "";
+  if (raw.albumId) return String(raw.albumId);
+  if (typeof raw.album === "object" && raw.album?.id) return String(raw.album.id);
+  return "";
+}
+
 export function normalizeSong(raw) {
   if (!raw) return null;
   return {
     id: String(raw.id || Date.now()),
     title: raw.name || raw.title || "Unknown Title",
     artist: extractArtistName(raw),
+    artistId: extractArtistId(raw),
     album: (typeof raw.album === "object" ? raw.album?.name : raw.album) || "RhythmBox",
+    albumId: extractAlbumId(raw),
     image: extractImageUrl(raw) || "https://placehold.co/170x170/222222/FFFFFF?text=Song",
     url: extractAudioUrl(raw),
     duration: Number(raw.duration) || 0,

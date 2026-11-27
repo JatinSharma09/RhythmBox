@@ -1,6 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { LazyMotion, domAnimation, m, AnimatePresence } from "framer-motion";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
+import { useToast } from "../context/ToastContext";
+import api from "../services/apiClient";
+import offlineDownloads from "../services/offlineDownloads";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
@@ -29,10 +33,15 @@ import {
   MdSkipPrevious,
   MdOutlineLyrics,
   MdBookmarkBorder,
+  MdDeleteSweep,
+  MdDownloadForOffline,
+  MdOfflinePin,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
 const FullScreenPlayer = ({ isVisible, onClose }) => {
+  const navigate = useNavigate();
+  const { addToast } = useToast();
   const {
     queue,
     isPlaying,
@@ -52,8 +61,16 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
     toggleShuffle,
     toggleRepeat,
     reorderQueue,
+    removeFromQueue,
+    clearQueue,
     toggleFavorite,
+    createPlaylist,
   } = usePlayerDispatch();
+
+  const [downloadSnapshot, setDownloadSnapshot] = useState(() => offlineDownloads.getSnapshot());
+  useEffect(() => {
+    return offlineDownloads.subscribe(setDownloadSnapshot);
+  }, []);
 
   // Desktop tab state: "queue" | "lyrics" (Default to Up Next per user request)
   const [activeTab, setActiveTab] = useState("queue");
@@ -94,6 +111,60 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   };
 
   const isFav = favorites?.some((f) => f.id === currentSong?.id);
+  const currentDownloadState = currentSong?.id
+    ? (() => {
+        const isDone = downloadSnapshot.downloads?.some((d) => String(d.id) === String(currentSong.id));
+        const activeEntry = downloadSnapshot.active?.find((a) => String(a.id) === String(currentSong.id));
+        if (activeEntry) return { status: "downloading", progress: activeEntry.progress };
+        if (isDone) return { status: "downloaded", progress: 100 };
+        return { status: "idle", progress: 0 };
+      })()
+    : { status: "idle", progress: 0 };
+
+  const handleToggleDownload = async () => {
+    if (!currentSong?.id || !currentSong?.url) return;
+    if (currentDownloadState.status === "downloaded") {
+      await offlineDownloads.removeDownload(currentSong.id);
+      addToast("Removed from offline downloads", "info");
+    } else if (currentDownloadState.status === "downloading") {
+      offlineDownloads.cancelDownload(currentSong.id);
+      addToast("Download cancelled", "info");
+    } else {
+      try {
+        addToast(`Downloading "${cleanTitle(currentSong.title)}"...`, "info");
+        await offlineDownloads.downloadTrack(currentSong);
+        addToast("Saved for offline playback", "success");
+      } catch (err) {
+        addToast(`Download failed: ${err.message}`, "error");
+      }
+    }
+  };
+
+  const handleGoToArtist = async () => {
+    if (!currentSong?.artist || currentSong.artist === "RhythmBox" || currentSong.artist === "Unknown Artist") return;
+    if (currentSong.artistId) {
+      onClose?.();
+      navigate(`/artist/${currentSong.artistId}`);
+      return;
+    }
+    try {
+      const resolved = await api.resolveArtistByName(currentSong.artist);
+      if (resolved?.id) {
+        onClose?.();
+        navigate(`/artist/${resolved.id}`, { state: { artist: resolved } });
+      } else {
+        addToast("Artist page not available for this track", "info");
+      }
+    } catch {
+      addToast("Could not load artist details", "error");
+    }
+  };
+
+  const handleSaveQueue = () => {
+    if (!queue || queue.length === 0) return;
+    const label = `Queue Mix ${new Date().toLocaleDateString()}`;
+    createPlaylist(label, queue);
+  };
 
   const handleOpenMobileSheet = (tab) => {
     setMobileSheetTab(tab);
@@ -187,32 +258,68 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <h1 className="text-xl sm:text-2xl font-bold text-white truncate tracking-tight">
                           {cleanTitle(currentSong?.title) || "No song playing"}
                         </h1>
-                        <p className="text-sm md:text-base text-gray-300 truncate mt-0.5">
-                          {currentSong?.artist || "RhythmBox"}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => toggleFavorite(currentSong)}
-                        aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-                        className={`p-2 rounded-full flex-shrink-0 transition-colors ${
-                          isFav ? "text-red-500" : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill={isFav ? "currentColor" : "none"}
-                          viewBox="0 0 24 24"
-                          strokeWidth={1.5}
-                          stroke="currentColor"
-                          className="w-6 h-6"
+                        <button
+                          type="button"
+                          onClick={handleGoToArtist}
+                          className="text-sm md:text-base text-gray-300 hover:text-white hover:underline truncate mt-0.5 block max-w-full text-left cursor-pointer"
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
-                          />
-                        </svg>
-                      </button>
+                          {currentSong?.artist || "RhythmBox"}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          onClick={handleToggleDownload}
+                          aria-label={
+                            currentDownloadState.status === "downloaded"
+                              ? "Remove offline download"
+                              : "Download for offline playback"
+                          }
+                          title={
+                            currentDownloadState.status === "downloaded"
+                              ? "Downloaded (Click to remove)"
+                              : currentDownloadState.status === "downloading"
+                              ? `Downloading ${currentDownloadState.progress}% (Click to cancel)`
+                              : "Download offline"
+                          }
+                          className={`p-2 rounded-full transition-colors cursor-pointer ${
+                            currentDownloadState.status === "downloaded"
+                              ? "text-primary"
+                              : currentDownloadState.status === "downloading"
+                              ? "text-primary animate-pulse"
+                              : "text-gray-400 hover:text-white"
+                          }`}
+                        >
+                          {currentDownloadState.status === "downloaded" ? (
+                            <MdOfflinePin size={22} />
+                          ) : currentDownloadState.status === "downloading" ? (
+                            <span className="text-[11px] font-bold font-mono">{currentDownloadState.progress}%</span>
+                          ) : (
+                            <MdDownloadForOffline size={22} />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => toggleFavorite(currentSong)}
+                          aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+                          className={`p-2 rounded-full flex-shrink-0 transition-colors cursor-pointer ${
+                            isFav ? "text-red-500" : "text-gray-400 hover:text-white"
+                          }`}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill={isFav ? "currentColor" : "none"}
+                            viewBox="0 0 24 24"
+                            strokeWidth={1.5}
+                            stroke="currentColor"
+                            className="w-6 h-6"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
+                            />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -300,6 +407,18 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         Lyrics
                       </button>
                     </div>
+
+                    {activeTab === "queue" && queue.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearQueue}
+                        aria-label="Clear queue"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-red-500/20 text-xs font-semibold text-gray-300 hover:text-red-300 transition-colors cursor-pointer"
+                      >
+                        <MdDeleteSweep size={16} />
+                        Clear
+                      </button>
+                    )}
                   </div>
 
                   {/* Desktop Right Body */}
@@ -331,6 +450,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                                     isCurrent={isCurrent}
                                     playSong={playSong}
                                     cleanTitle={cleanTitle}
+                                    onRemove={removeFromQueue}
                                   />
                                 );
                               })
@@ -475,12 +595,22 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                                 <p className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Playing from</p>
                                 <p className="text-sm font-bold text-white">Queue ({queue.length} songs)</p>
                               </div>
-                              <button
-                                onClick={() => alert("Current queue saved!")}
-                                className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 text-white text-xs font-semibold hover:bg-white/15"
-                              >
-                                <MdBookmarkBorder size={16} /> Save
-                              </button>
+                              <div className="flex items-center gap-2">
+                                {queue.length > 0 && (
+                                  <button
+                                    onClick={clearQueue}
+                                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-red-500/20 text-gray-200 hover:text-red-300 text-xs font-semibold transition-colors cursor-pointer"
+                                  >
+                                    <MdDeleteSweep size={15} /> Clear
+                                  </button>
+                                )}
+                                <button
+                                  onClick={handleSaveQueue}
+                                  className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 text-white text-xs font-semibold hover:bg-white/15 cursor-pointer"
+                                >
+                                  <MdBookmarkBorder size={16} /> Save
+                                </button>
+                              </div>
                             </div>
 
                             {/* Quick Filter Chips */}
@@ -524,6 +654,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                                         isCurrent={isCurrent}
                                         playSong={playSong}
                                         cleanTitle={cleanTitle}
+                                        onRemove={removeFromQueue}
                                       />
                                     );
                                   })

@@ -1,5 +1,9 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
+import { useToast } from "../context/ToastContext";
+import api from "../services/apiClient";
+import offlineDownloads from "../services/offlineDownloads";
 import PlayerProgressBar from "./PlayerProgressBar";
 import {
   MdShuffle,
@@ -10,12 +14,16 @@ import {
   MdVolumeUp,
   MdOpenInFull,
   MdVolumeOff,
+  MdDownloadForOffline,
+  MdOfflinePin,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
 const FullScreenPlayer = lazy(() => import("./FullScreenPlayer"));
 
 const Player = () => {
+  const navigate = useNavigate();
+  const { addToast } = useToast();
   const {
     isFullScreen,
     isPlaying,
@@ -38,6 +46,11 @@ const Player = () => {
     toggleFavorite,
   } = usePlayerDispatch();
 
+  const [downloadSnapshot, setDownloadSnapshot] = useState(() => offlineDownloads.getSnapshot());
+  useEffect(() => {
+    return offlineDownloads.subscribe(setDownloadSnapshot);
+  }, []);
+
   const handleVolumeChange = (e) => {
     const vol = parseFloat(e.target.value);
     setVolume(vol);
@@ -51,6 +64,50 @@ const Player = () => {
   };
 
   const isFav = favorites?.some((f) => f.id === currentSong?.id);
+  const currentDownloadState = currentSong?.id
+    ? (() => {
+        const isDone = downloadSnapshot.downloads?.some((d) => String(d.id) === String(currentSong.id));
+        const activeEntry = downloadSnapshot.active?.find((a) => String(a.id) === String(currentSong.id));
+        if (activeEntry) return { status: "downloading", progress: activeEntry.progress };
+        if (isDone) return { status: "downloaded", progress: 100 };
+        return { status: "idle", progress: 0 };
+      })()
+    : { status: "idle", progress: 0 };
+
+  const handleToggleDownload = async () => {
+    if (!currentSong?.id || !currentSong?.url) return;
+    if (currentDownloadState.status === "downloaded") {
+      await offlineDownloads.removeDownload(currentSong.id);
+      addToast("Removed from offline downloads", "info");
+    } else if (currentDownloadState.status === "downloading") {
+      offlineDownloads.cancelDownload(currentSong.id);
+      addToast("Download cancelled", "info");
+    } else {
+      try {
+        addToast(`Downloading "${cleanTitle(currentSong.title)}"...`, "info");
+        await offlineDownloads.downloadTrack(currentSong);
+        addToast("Saved for offline playback", "success");
+      } catch (err) {
+        addToast(`Download failed: ${err.message}`, "error");
+      }
+    }
+  };
+
+  const handleGoToArtist = async () => {
+    if (!currentSong?.artist || currentSong.artist === "RhythmBox" || currentSong.artist === "Select a song to start") return;
+    if (currentSong.artistId) {
+      navigate(`/artist/${currentSong.artistId}`);
+      return;
+    }
+    try {
+      const resolved = await api.resolveArtistByName(currentSong.artist);
+      if (resolved?.id) {
+        navigate(`/artist/${resolved.id}`, { state: { artist: resolved } });
+      }
+    } catch {
+      // Ignore fallback error
+    }
+  };
 
   return (
     <div className="fixed bottom-[68px] md:bottom-0 w-full z-50">
@@ -133,18 +190,52 @@ const Player = () => {
               >
                 {cleanTitle(currentSong?.title) || "No song playing"}
               </p>
-              <p className="text-gray-400 font-medium text-sm truncate hover:text-white transition-colors cursor-pointer">
+              <button
+                type="button"
+                onClick={handleGoToArtist}
+                className="text-gray-400 font-medium text-sm truncate hover:text-white hover:underline transition-colors cursor-pointer block max-w-full text-left"
+              >
                 {currentSong?.artist || "Select a song to start"}
-              </p>
+              </button>
             </div>
           </div>
 
-          {/* Song Actions (Heart) */}
-          <div className="flex items-center gap-3 mr-4">
+          {/* Song Actions (Heart + Download) */}
+          <div className="flex items-center gap-2 mr-4">
+            <button
+              onClick={handleToggleDownload}
+              aria-label={
+                currentDownloadState.status === "downloaded"
+                  ? "Remove offline download"
+                  : "Download for offline playback"
+              }
+              title={
+                currentDownloadState.status === "downloaded"
+                  ? "Downloaded offline"
+                  : currentDownloadState.status === "downloading"
+                  ? `Downloading ${currentDownloadState.progress}%`
+                  : "Download offline"
+              }
+              className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                currentDownloadState.status === "downloaded"
+                  ? "text-primary"
+                  : currentDownloadState.status === "downloading"
+                  ? "text-primary animate-pulse"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              {currentDownloadState.status === "downloaded" ? (
+                <MdOfflinePin size={22} />
+              ) : currentDownloadState.status === "downloading" ? (
+                <span className="text-[11px] font-bold font-mono">{currentDownloadState.progress}%</span>
+              ) : (
+                <MdDownloadForOffline size={22} />
+              )}
+            </button>
             <button
               onClick={() => toggleFavorite(currentSong)}
               aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-              className={`text-gray-400 hover:text-red-500 transition-colors ${
+              className={`text-gray-400 hover:text-red-500 transition-colors cursor-pointer ${
                 isFav ? "text-red-500" : ""
               }`}
             >

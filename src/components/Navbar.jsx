@@ -1,5 +1,5 @@
 import React from 'react';
-import { MdSearch, MdSettings } from 'react-icons/md';
+import { MdSearch, MdSettings, MdOfflinePin } from 'react-icons/md';
 import { useNavigate } from 'react-router-dom';
 
 const Navbar = () => {
@@ -36,6 +36,14 @@ const Navbar = () => {
 
       {/* Right Side Actions */}
       <div className="flex items-center gap-2">
+        <button
+          onClick={() => navigate('/downloads')}
+          aria-label="Offline Downloads"
+          title="Offline Downloads"
+          className="flex items-center justify-center w-10 h-10 rounded-full bg-surface/50 hover:bg-white/10 text-gray-300 hover:text-primary transition-colors border border-white/5 cursor-pointer"
+        >
+          <MdOfflinePin size={20} />
+        </button>
         <button 
           onClick={() => navigate('/settings')}
           aria-label="Settings"

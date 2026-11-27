@@ -333,6 +333,26 @@ export const api = {
   },
 
   /**
+   * Resolve an artist ID by name when only an artist name string is available
+   */
+  async resolveArtistByName(name) {
+    const clean = String(name || '').split(',')[0].trim();
+    if (!clean || clean === 'Unknown Artist' || clean === 'RhythmBox') return null;
+    const res = await request('/search/artists', { params: { query: clean }, ttl: 30 * 60 * 1000 });
+    return res?.data?.results?.[0] || null;
+  },
+
+  /**
+   * Resolve an album ID by name when only an album name string is available
+   */
+  async resolveAlbumByName(name) {
+    const clean = String(name || '').trim();
+    if (!clean || clean === 'RhythmBox' || clean === 'Unknown Album') return null;
+    const res = await request('/search/albums', { params: { query: clean }, ttl: 30 * 60 * 1000 });
+    return res?.data?.results?.[0] || null;
+  },
+
+  /**
    * Fetch song lyrics by ID
    */
   async getSongLyrics(id) {

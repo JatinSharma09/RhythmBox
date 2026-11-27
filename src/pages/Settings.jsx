@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
 import {
   FiSliders,
@@ -15,20 +16,25 @@ import {
   FiUpload,
   FiTrash2,
   FiRefreshCw,
+  FiList,
+  FiChevronRight,
 } from "react-icons/fi";
 import { settingsManager } from "../services/settingsManager";
 import { sleepTimer } from "../services/sleepTimer";
+import offlineDownloads from "../services/offlineDownloads";
 import { useToast } from "../context/ToastContext";
 import { AVAILABLE_PROVIDERS } from "../services/lyricsProviders";
 import { AUDIO_QUALITIES } from "../utils/songUtils";
 
 const Settings = () => {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const fileInputRef = useRef(null);
 
   // Settings & Timer State
   const [settings, setSettings] = useState(() => settingsManager.getSettings());
   const [timerState, setTimerState] = useState(() => sleepTimer.getState());
+  const [downloadSnapshot, setDownloadSnapshot] = useState(() => offlineDownloads.getSnapshot());
   const [customTimerMinutes, setCustomTimerMinutes] = useState("");
 
   // Storage & System State
@@ -50,6 +56,8 @@ const Settings = () => {
       setTimerState(newTimerState);
     });
 
+    const unsubDownloads = offlineDownloads.subscribe(setDownloadSnapshot);
+
     const refreshStorage = async () => {
       const usage = await settingsManager.getStorageUsage();
       setStorageUsage(usage);
@@ -64,6 +72,7 @@ const Settings = () => {
     return () => {
       unsubSettings();
       unsubTimer();
+      unsubDownloads();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
@@ -83,6 +92,8 @@ const Settings = () => {
       message = value ? "Volume normalization enabled" : "Volume normalization disabled";
     } else if (key === "autoplay") {
       message = value ? "Autoplay enabled" : "Autoplay disabled";
+    } else if (key === "queuePersistence") {
+      message = value ? "Queue persistence enabled" : "Queue persistence disabled";
     } else if (key === "karaokeHighlight") {
       message = value ? "Karaoke highlighting enabled" : "Karaoke highlighting disabled";
     } else if (key === "lyricsProvider") {
@@ -424,6 +435,36 @@ const Settings = () => {
                       <span
                         className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
                           settings.autoplay ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Queue Persistence */}
+                  <div className="flex items-center justify-between py-4">
+                    <div className="pr-4">
+                      <div className="text-sm font-semibold text-white flex items-center gap-2">
+                        <FiList size={16} className="text-primary" />
+                        Remember Playback Queue
+                      </div>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        Automatically saves and restores your queue across browser reloads.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.queuePersistence}
+                      onClick={() =>
+                        handleSettingChange("queuePersistence", !settings.queuePersistence)
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        settings.queuePersistence ? "bg-primary" : "bg-white/10"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                          settings.queuePersistence ? "translate-x-5" : "translate-x-0"
                         }`}
                       />
                     </button>
@@ -774,6 +815,24 @@ const Settings = () => {
                     />
                   </div>
                 </div>
+
+                {/* Offline Downloads Shortcut Card */}
+                <button
+                  type="button"
+                  onClick={() => navigate("/downloads")}
+                  className="w-full p-4 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 hover:border-primary/30 flex items-center justify-between transition-all cursor-pointer group"
+                >
+                  <div className="text-left">
+                    <div className="text-sm font-semibold text-white group-hover:text-primary transition-colors">
+                      Offline Downloads Manager
+                    </div>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {downloadSnapshot.count} track{downloadSnapshot.count === 1 ? "" : "s"} saved •{" "}
+                      {offlineDownloads.formatBytes(downloadSnapshot.totalBytes)}
+                    </p>
+                  </div>
+                  <FiChevronRight size={18} className="text-gray-400 group-hover:text-primary" />
+                </button>
 
                 {/* Backup Actions */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

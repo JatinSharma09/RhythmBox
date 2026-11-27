@@ -11,6 +11,7 @@ import {
   MdFavorite,
   MdRecommend,
   MdSettings,
+  MdOfflinePin,
 } from 'react-icons/md';
 
 const Sidebar = () => {
@@ -29,6 +30,7 @@ const Sidebar = () => {
 
   const desktopNavItems = [
     ...navItems,
+    { path: '/downloads', icon: MdOfflinePin, label: 'Downloads' },
     { path: '/settings', icon: MdSettings, label: 'Settings' },
   ];
 

@@ -8,6 +8,8 @@
  * - Rock-solid autoplay continuation on natural track end
  */
 
+import offlineDownloads from './offlineDownloads';
+
 class AudioEngine {
   constructor() {
     this.audio = typeof Audio !== 'undefined' ? new Audio() : {
@@ -128,12 +130,26 @@ class AudioEngine {
 
     this.audio._sessionId = currentSession;
 
+    let effectiveUrl = track.url;
+    if (offlineDownloads.isDownloaded(track.id)) {
+      const cachedBlobUrl = offlineDownloads.objectUrlCache.get(String(track.id));
+      if (cachedBlobUrl) {
+        effectiveUrl = cachedBlobUrl;
+      } else {
+        const resolvedOfflineUrl = await offlineDownloads.getOfflineAudioUrl(track);
+        if (this.sessionId !== currentSession) return;
+        if (resolvedOfflineUrl) {
+          effectiveUrl = resolvedOfflineUrl;
+        }
+      }
+    }
+
     const currentSrc = this.audio.src || '';
-    const isSameSrc = currentSrc === track.url || currentSrc.endsWith(track.url);
+    const isSameSrc = currentSrc === effectiveUrl || currentSrc.endsWith(effectiveUrl);
 
     if (!isSameSrc) {
       // Setting .src directly initiates loading without calling .load(), which preserves the browser user-gesture token
-      this.audio.src = track.url;
+      this.audio.src = effectiveUrl;
     } else {
       try {
         this.audio.currentTime = 0;

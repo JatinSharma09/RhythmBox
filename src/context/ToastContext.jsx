@@ -24,15 +24,17 @@ export const ToastProvider = ({ children }) => {
         let msg = message;
         let toastType = type;
         let toastDuration = duration;
+        let toastAction = null;
 
         if (typeof message === 'object' && message !== null) {
             msg = message.description || message.title || message.message || 'Notification';
             toastType = message.type || type;
             toastDuration = message.duration || duration;
+            toastAction = message.action || null;
         }
 
         const id = Date.now() + Math.random();
-        setToasts((prev) => [...prev, { id, message: String(msg), type: toastType, duration: toastDuration }]);
+        setToasts((prev) => [...prev, { id, message: String(msg), type: toastType, duration: toastDuration, action: toastAction }]);
 
         if (toastDuration) {
             setTimeout(() => {
@@ -79,10 +81,24 @@ const ToastItem = ({ toast, onClose }) => {
         >
             {icons[toast.type] || icons.info}
             <p className="text-sm font-medium flex-1 truncate">{toast.message}</p>
+            {toast.action && toast.action.label && (
+                <button
+                    onClick={() => {
+                        try {
+                            toast.action.onClick?.();
+                        } finally {
+                            onClose();
+                        }
+                    }}
+                    className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 transition-colors cursor-pointer flex-shrink-0"
+                >
+                    {toast.action.label}
+                </button>
+            )}
             <button
                 onClick={onClose}
                 aria-label="Close notification"
-                className="text-gray-400 hover:text-white transition-colors p-1"
+                className="text-gray-400 hover:text-white transition-colors p-1 cursor-pointer"
             >
                 <MdClose size={18} />
             </button>

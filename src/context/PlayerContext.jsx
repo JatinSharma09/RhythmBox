@@ -46,6 +46,7 @@ export const PlayerProvider = ({ children }) => {
   });
   const [queue, setQueueState] = useState(() => {
     try {
+      if (localStorage.getItem("rhythmbox_queue_persistence") === "false") return [];
       const saved = localStorage.getItem("rhythmbox_queue");
       if (!saved) return [];
       const parsed = JSON.parse(saved);
@@ -58,6 +59,7 @@ export const PlayerProvider = ({ children }) => {
   });
   const [currentSongIndex, setCurrentSongIndex] = useState(() => {
     try {
+      if (localStorage.getItem("rhythmbox_queue_persistence") === "false") return -1;
       const saved = localStorage.getItem("rhythmbox_queue_index");
       return saved ? parseInt(saved, 10) : -1;
     } catch {
@@ -244,9 +246,22 @@ export const PlayerProvider = ({ children }) => {
   }, [searchHistory]);
 
   useEffect(() => {
-    if (queue && queue.length > 0) {
-      localStorage.setItem("rhythmbox_queue", JSON.stringify(queue.slice(0, 100)));
-      localStorage.setItem("rhythmbox_queue_index", currentSongIndex.toString());
+    try {
+      const persistEnabled = localStorage.getItem("rhythmbox_queue_persistence") !== "false";
+      if (!persistEnabled) {
+        localStorage.removeItem("rhythmbox_queue");
+        localStorage.removeItem("rhythmbox_queue_index");
+        return;
+      }
+      if (queue && queue.length > 0) {
+        localStorage.setItem("rhythmbox_queue", JSON.stringify(queue.slice(0, 100)));
+        localStorage.setItem("rhythmbox_queue_index", currentSongIndex.toString());
+      } else {
+        localStorage.removeItem("rhythmbox_queue");
+        localStorage.setItem("rhythmbox_queue_index", "-1");
+      }
+    } catch {
+      // Ignore storage error
     }
   }, [queue, currentSongIndex]);
 
@@ -286,16 +301,20 @@ export const PlayerProvider = ({ children }) => {
     });
   }, [addToast]);
 
-  const createPlaylist = useCallback((name) => {
+  const createPlaylist = useCallback((name, initialSongs = []) => {
     const trimmed = name?.trim();
-    if (!trimmed) return;
+    if (!trimmed) return null;
+    const normalizedInitial = Array.isArray(initialSongs)
+      ? initialSongs.map(normalizeSong).filter((s) => s && s.url)
+      : [];
     const newPlaylist = {
       id: Date.now().toString(),
       name: trimmed,
-      songs: [],
+      songs: normalizedInitial,
     };
     setPlaylists((prev) => [...prev, newPlaylist]);
     addToast(`Playlist "${trimmed}" created`, "success");
+    return newPlaylist;
   }, [addToast]);
 
   const addToPlaylist = useCallback((playlistId, song) => {
@@ -611,18 +630,122 @@ export const PlayerProvider = ({ children }) => {
 
   const addToQueue = useCallback((rawSong) => {
     const song = normalizeSong(rawSong);
-    if (!song) return;
-    setQueueState((prev) => [...prev, song]);
-    addToast("Added to queue", "success");
+    if (!song || !song.url) return;
+    setQueueState((prev) => {
+      if (prev.some((s) => String(s.id) === String(song.id))) {
+        return prev;
+      }
+      return [...prev, song];
+    });
+    addToast(`Added "${cleanTitle(song.title)}" to queue`, "success");
+  }, [addToast, cleanTitle]);
+
+  const addMultipleToQueue = useCallback((rawSongs, label = "tracks") => {
+    const normalized = (rawSongs || []).map(normalizeSong).filter((s) => s && s.url);
+    if (normalized.length === 0) return;
+    setQueueState((prev) => {
+      const existingIds = new Set(prev.map((s) => String(s.id)));
+      const uniqueNew = normalized.filter((s) => !existingIds.has(String(s.id)));
+      return [...prev, ...uniqueNew];
+    });
+    addToast(`Added ${normalized.length} ${label} to queue`, "success");
   }, [addToast]);
 
+  const playNextInQueue = useCallback((rawSong) => {
+    const song = normalizeSong(rawSong);
+    if (!song || !song.url) return;
+
+    setQueueState((prev) => {
+      const baseIdx = currentSongIndexRef.current;
+      // If nothing is queued yet, just place it as the first item
+      if (prev.length === 0) {
+        return [song];
+      }
+
+      // If this song is currently playing, no-op
+      if (baseIdx >= 0 && baseIdx < prev.length && String(prev[baseIdx].id) === String(song.id)) {
+        return prev;
+      }
+
+      const existingIdx = prev.findIndex((s) => String(s.id) === String(song.id));
+      let adjustedQueue = prev;
+      let nextBaseIdx = baseIdx;
+
+      if (existingIdx !== -1) {
+        adjustedQueue = prev.filter((_, i) => i !== existingIdx);
+        if (existingIdx < baseIdx) {
+          nextBaseIdx = baseIdx - 1;
+          currentSongIndexRef.current = nextBaseIdx;
+          setCurrentSongIndex(nextBaseIdx);
+        }
+      }
+
+      const insertAt = nextBaseIdx >= 0 && nextBaseIdx < adjustedQueue.length
+        ? nextBaseIdx + 1
+        : adjustedQueue.length;
+
+      return [
+        ...adjustedQueue.slice(0, insertAt),
+        song,
+        ...adjustedQueue.slice(insertAt),
+      ];
+    });
+
+    addToast(`Playing "${cleanTitle(song.title)}" next`, "success");
+  }, [addToast, cleanTitle]);
+
   const removeFromQueue = useCallback((index) => {
-    setQueueState((prev) => prev.filter((_, i) => i !== index));
+    setQueueState((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      const curIdx = currentSongIndexRef.current;
+      if (index < curIdx) {
+        const updatedIdx = curIdx - 1;
+        currentSongIndexRef.current = updatedIdx;
+        setCurrentSongIndex(updatedIdx);
+      } else if (index === curIdx) {
+        const clamped = next.length > 0 ? Math.min(curIdx, next.length - 1) : -1;
+        currentSongIndexRef.current = clamped;
+        setCurrentSongIndex(clamped);
+      }
+      return next;
+    });
   }, []);
 
   const reorderQueue = useCallback((newQueue) => {
     setQueueState(newQueue);
-  }, []);
+    const activeId = currentSong?.id;
+    if (activeId) {
+      const newIdx = newQueue.findIndex((s) => String(s.id) === String(activeId));
+      if (newIdx !== -1) {
+        currentSongIndexRef.current = newIdx;
+        setCurrentSongIndex(newIdx);
+      }
+    }
+  }, [currentSong]);
+
+  const clearQueue = useCallback(() => {
+    const prevQueue = [...queue];
+    const prevIndex = currentSongIndexRef.current;
+    if (prevQueue.length === 0) return;
+
+    currentSongIndexRef.current = -1;
+    setCurrentSongIndex(-1);
+    setQueueState([]);
+
+    addToast({
+      message: `Cleared ${prevQueue.length} track${prevQueue.length === 1 ? "" : "s"} from queue`,
+      type: "info",
+      duration: 5000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          currentSongIndexRef.current = prevIndex;
+          setCurrentSongIndex(prevIndex);
+          setQueueState(prevQueue);
+        },
+      },
+    });
+  }, [queue, addToast]);
 
   // --- Media Session API Integration ---
   useEffect(() => {
@@ -776,8 +899,11 @@ export const PlayerProvider = ({ children }) => {
     cleanTitle,
     setQueue,
     addToQueue,
+    addMultipleToQueue,
+    playNextInQueue,
     removeFromQueue,
     reorderQueue,
+    clearQueue,
     toggleShuffle,
     toggleRepeat,
     changePlaybackSpeed,
@@ -801,8 +927,11 @@ export const PlayerProvider = ({ children }) => {
     cleanTitle,
     setQueue,
     addToQueue,
+    addMultipleToQueue,
+    playNextInQueue,
     removeFromQueue,
     reorderQueue,
+    clearQueue,
     toggleShuffle,
     toggleRepeat,
     changePlaybackSpeed,

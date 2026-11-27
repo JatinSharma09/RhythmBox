@@ -1,72 +1,106 @@
 import React, { useState, useEffect, useCallback, useContext, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../services/apiClient";
 import { PlayerContext } from "../context/PlayerContext";
+import { normalizeSong } from "../utils/songUtils";
+import SongContextMenu from "../components/SongContextMenu";
 import { FaSearch, FaSpinner, FaPlay } from "react-icons/fa";
+import { MdMoreVert } from "react-icons/md";
 
 // --- Helper Components for Displaying Search Results ---
 
 // Generic card for Albums, Artists, Playlists
-const ResultCard = React.memo(({ item, type, onCardClick }) => {
-  
+const ResultCard = React.memo(({ item, type, onCardClick, onQuickPlay }) => {
   const imageUrl = item.image && item.image.length > 0
     ? item.image[item.image.length - 1].url
     : `https://placehold.co/170x170/333333/FFFFFF?text=${type.toUpperCase()}`;
 
+  const isArtist = type === "artist";
+
   return (
     <div
-      className="bg-[#111] hover:bg-[#1c1c1c] transition duration-300 rounded-lg overflow-hidden p-3 cursor-pointer w-full max-w-[170px] hover:scale-105 flex flex-col items-center text-center"
-      onClick={() => onCardClick(item, type)} // Pass item and type on click
+      className="relative group bg-[#111] hover:bg-[#1c1c1c] transition duration-300 rounded-xl overflow-hidden p-3 cursor-pointer w-full max-w-[170px] hover:-translate-y-1 flex flex-col items-center text-center border border-white/5"
+      onClick={() => onCardClick(item, type)}
     >
-      <img
-        src={imageUrl}
-        alt={item.title || item.name || "Result"}
-        className="w-full h-[170px] rounded-md object-cover mb-3"
-        loading="lazy"
-      />
+      <div className="relative w-full aspect-square mb-3">
+        <div className={`w-full h-full overflow-hidden ${isArtist ? "rounded-full" : "rounded-lg"} bg-white/5`}>
+          <img
+            src={imageUrl}
+            alt={item.title || item.name || "Result"}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            loading="lazy"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickPlay(item, type);
+          }}
+          aria-label={`Play ${item.title || item.name}`}
+          className={`absolute ${isArtist ? "bottom-1 right-1" : "bottom-2 right-2"} z-10 w-10 h-10 flex items-center justify-center bg-primary rounded-full text-black opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all shadow-xl ring-2 ring-[#111] hover:scale-105 cursor-pointer`}
+        >
+          <FaPlay className="h-3.5 w-3.5 ml-0.5" />
+        </button>
+      </div>
       <h3 className="font-bold text-sm text-white truncate w-full px-1">
         {item.title || item.name}
       </h3>
-      <p className="text-xs text-gray-400 truncate w-full px-1">
+      <p className="text-xs text-gray-400 truncate w-full px-1 capitalize mt-0.5">
         {item.description || item.artist || item.primaryArtists || type}
       </p>
     </div>
   );
 });
 
-// Card specifically for Songs from search results, integrates with PlayerContext
-const SongResultCard = React.memo(({ songData, onCardClick }) => {
+// Card specifically for Songs from search results, integrates with PlayerContext & SongContextMenu
+const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
   const { cleanTitle } = useContext(PlayerContext);
-  
-  const imageUrl = songData.image && songData.image.length > 0
-    ? songData.image[songData.image.length - 1].url
-    : `https://placehold.co/170x170/333333/FFFFFF?text=Song`;
+  const norm = normalizeSong(songData);
+
+  const imageUrl = norm?.image || `https://placehold.co/170x170/333333/FFFFFF?text=Song`;
 
   return (
-    <div className="relative w-full group bg-[#111] hover:bg-[#1c1c1c] transition duration-300 rounded-lg overflow-hidden p-3 cursor-pointer w-full max-w-[170px] hover:scale-105">
+    <div
+      onClick={() => onCardClick(songData, "song")}
+      className="relative w-full group bg-[#111] hover:bg-[#1c1c1c] transition duration-300 rounded-xl overflow-hidden p-3 cursor-pointer max-w-[170px] hover:-translate-y-1 border border-white/5"
+    >
       {/* Album Art */}
-      <div className="relative w-full h-[170px] rounded-md overflow-hidden">
+      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-white/5">
         <img
           src={imageUrl}
-          alt={songData.title}
-          className="object-cover w-full h-full rounded-md"
+          alt={norm?.title || "Song"}
+          className="object-cover w-full h-full"
           loading="lazy"
         />
 
+        {/* Three-dot options trigger */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenMenu(norm, e.currentTarget.getBoundingClientRect());
+          }}
+          aria-label={`Options for ${norm?.title}`}
+          className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/65 text-white opacity-0 group-hover:opacity-100 hover:bg-black/90 transition-all cursor-pointer"
+        >
+          <MdMoreVert size={17} />
+        </button>
+
         {/* Play Overlay */}
         <div
-          className="absolute inset-0 bg-black bg-opacity-40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition duration-300"
-          onClick={() => onCardClick(songData, 'song')} // Pass songData and type on click
+          className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition duration-300"
         >
-          <div className="bg-green-500 p-3 rounded-full text-white">
-            <FaPlay className="h-4 w-4" />
+          <div className="bg-primary p-3 rounded-full text-black shadow-lg">
+            <FaPlay className="h-4 w-4 ml-0.5" />
           </div>
         </div>
       </div>
 
       {/* Title & Artist */}
       <div className="mt-3 text-white text-center">
-        <h3 className="font-bold text-sm truncate">{cleanTitle(songData?.title || songData?.name)}</h3>
-        <p className="text-xs text-gray-400 truncate">{songData.artists.primary[0].name || "Unknown Artist"}</p>
+        <h3 className="font-bold text-sm truncate">{cleanTitle(norm?.title)}</h3>
+        <p className="text-xs text-gray-400 truncate mt-0.5">{norm?.artist || "Unknown Artist"}</p>
       </div>
     </div>
   );
@@ -75,6 +109,7 @@ const SongResultCard = React.memo(({ songData, onCardClick }) => {
 // --- Main Explore Page Component ---
 
 const Explore = () => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("All"); // All, Songs, Albums, Artists, Playlists
   const [searchResults, setSearchResults] = useState({
@@ -85,6 +120,7 @@ const Explore = () => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [menuState, setMenuState] = useState({ open: false, song: null, rect: null });
 
   const { playSong, setQueue, searchHistory, addToSearchHistory, removeFromSearchHistory } = useContext(PlayerContext);
   const abortControllerRef = useRef(null);
@@ -143,58 +179,30 @@ const Explore = () => {
     setSearchQuery(query);
   };
 
-  // Function to handle click on any search result card
-  const handleCardClick = useCallback(async (item, type) => {
+  // Quick Play handler for hover Play overlay (or song click)
+  const handleQuickPlay = useCallback(async (item, type) => {
     setLoading(true);
     try {
       let songsToPlay = [];
       let songToStart = null;
 
       if (type === 'song') {
-        songToStart = {
-          id: item.id,
-          title: item.title || item.name,
-          artist: item.primaryArtists || item.artists?.primary?.[0]?.name || "Unknown Artist",
-          album: item.album || "Unknown Album",
-          image: item.image?.[2]?.url || item.image?.[0]?.url,
-          url: item.downloadUrl?.[4]?.url || item.downloadUrl?.[0]?.url,
-        };
-        songsToPlay = [songToStart];
+        songToStart = normalizeSong(item);
+        songsToPlay = songToStart ? [songToStart] : [];
       } else if (type === 'album') {
         const albumData = await api.getAlbum(item.url || item.id);
         const albumSongs = albumData?.songs || [];
-        songsToPlay = albumSongs.map(s => ({
-          id: s.id,
-          title: s.name,
-          artist: s.artists?.primary?.[0]?.name || "Unknown Artist",
-          album: s.album?.name || "Unknown Album",
-          image: s.image?.[2]?.url || s.image?.[0]?.url,
-          url: s.downloadUrl?.[4]?.url || s.downloadUrl?.[0]?.url,
-        }));
+        songsToPlay = albumSongs.map(normalizeSong).filter((s) => s && s.url);
         songToStart = songsToPlay.length > 0 ? songsToPlay[0] : null;
       } else if (type === 'playlist') {
         const playlistData = await api.getPlaylist(item.url || item.id, 50);
         const playlistSongs = playlistData?.songs || [];
-        songsToPlay = playlistSongs.map(s => ({
-          id: s.id,
-          title: s.name,
-          artist: s.artists?.primary?.[0]?.name || "Unknown Artist",
-          album: s.album?.name || "Unknown Album",
-          image: s.image?.[2]?.url || s.image?.[0]?.url,
-          url: s.downloadUrl?.[4]?.url || s.downloadUrl?.[0]?.url,
-        }));
+        songsToPlay = playlistSongs.map(normalizeSong).filter((s) => s && s.url);
         songToStart = songsToPlay.length > 0 ? songsToPlay[0] : null;
       } else if (type === 'artist') {
         const artistData = await api.getArtist(item.url || item.id);
         const artistSongs = artistData?.topSongs || artistData?.songs || [];
-        songsToPlay = artistSongs.map(s => ({
-          id: s.id,
-          title: s.name || s.title,
-          artist: s.artists?.primary?.[0]?.name || item.name || "Unknown Artist",
-          album: s.album?.name || "Artist Top Songs",
-          image: s.image?.[2]?.url || s.image?.[0]?.url,
-          url: s.downloadUrl?.[4]?.url || s.downloadUrl?.[0]?.url,
-        }));
+        songsToPlay = artistSongs.map(normalizeSong).filter((s) => s && s.url);
         songToStart = songsToPlay.length > 0 ? songsToPlay[0] : null;
       }
 
@@ -215,6 +223,30 @@ const Explore = () => {
     }
   }, [playSong, setQueue, addToSearchHistory, searchQuery]);
 
+  // Function to handle card body click (navigates for album/artist/playlist, plays for song)
+  const handleCardClick = useCallback((item, type) => {
+    if (searchQuery.trim()) {
+      addToSearchHistory(searchQuery.trim());
+    }
+    if (type === "artist" && item.id) {
+      navigate(`/artist/${item.id}`, { state: { artist: item } });
+      return;
+    }
+    if (type === "album" && item.id) {
+      navigate(`/album/${item.id}`, { state: { album: item } });
+      return;
+    }
+    if (type === "playlist" && item.id) {
+      navigate(`/playlist/${item.id}`);
+      return;
+    }
+    handleQuickPlay(item, type);
+  }, [navigate, handleQuickPlay, addToSearchHistory, searchQuery]);
+
+  const handleOpenMenu = useCallback((song, rect) => {
+    setMenuState({ open: true, song, rect });
+  }, []);
+
   // Helper to render a section of results
   const renderResultsSection = (title, items, CardComponent, type) => {
     if (!items || items.length === 0) return null;
@@ -231,6 +263,8 @@ const Explore = () => {
               type={type}
               songData={item}
               onCardClick={handleCardClick}
+              onQuickPlay={handleQuickPlay}
+              onOpenMenu={handleOpenMenu}
             />
           ))}
         </div>
@@ -366,6 +400,13 @@ const Explore = () => {
           {renderResultsSection("Artists", searchResults.artists, ResultCard, "artist")}
         </div>
       )}
+
+      <SongContextMenu
+        songData={menuState.song}
+        isOpen={menuState.open}
+        anchorRect={menuState.rect}
+        onClose={() => setMenuState({ open: false, song: null, rect: null })}
+      />
     </div>
   );
 };

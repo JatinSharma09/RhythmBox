@@ -16,6 +16,9 @@ const History = lazy(() => import("./pages/History"));
 const Favorites = lazy(() => import("./pages/Favorites"));
 const ForYou = lazy(() => import("./pages/ForYou"));
 const PlaylistDetail = lazy(() => import("./pages/PlaylistDetail"));
+const ArtistDetail = lazy(() => import("./pages/ArtistDetail"));
+const AlbumDetail = lazy(() => import("./pages/AlbumDetail"));
+const Downloads = lazy(() => import("./pages/Downloads"));
 const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -44,6 +47,9 @@ const App = () => {
                     <Route path="/favorites" element={<Favorites />} />
                     <Route path="/foryou" element={<ForYou />} />
                     <Route path="/playlist/:id" element={<PlaylistDetail />} />
+                    <Route path="/artist/:id" element={<ArtistDetail />} />
+                    <Route path="/album/:id" element={<AlbumDetail />} />
+                    <Route path="/downloads" element={<Downloads />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
