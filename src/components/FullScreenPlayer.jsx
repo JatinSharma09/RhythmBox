@@ -8,6 +8,7 @@ import offlineDownloads from "../services/offlineDownloads";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
+import EqualizerPanel from "./EqualizerPanel";
 import {
   DndContext,
   closestCenter,
@@ -36,6 +37,8 @@ import {
   MdDeleteSweep,
   MdDownloadForOffline,
   MdOfflinePin,
+  MdEqualizer,
+  MdClose,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
@@ -79,6 +82,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState("queue"); // "queue" | "lyrics"
   const [queueFilter, setQueueFilter] = useState("all");
+  const [eqOpen, setEqOpen] = useState(false);
   const bgVisualizer = typeof window !== "undefined" ? localStorage.getItem("rhythmbox_bg_visualizer") || "apple-music" : "apple-music";
 
   const sensors = useSensors(
@@ -203,16 +207,68 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                   Now Playing
                 </span>
 
-                <button
-                  onClick={() => handleOpenMobileSheet("queue")}
-                  className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-white transition-colors md:hidden"
-                  aria-label="Open queue"
-                >
-                  <span className="text-xs font-bold text-primary font-mono">{queue.length}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEqOpen((prev) => !prev)}
+                    aria-label="Open Equalizer"
+                    title="Equalizer"
+                    className={`p-2 rounded-full transition-colors cursor-pointer ${
+                      eqOpen
+                        ? "bg-primary/20 text-primary border border-primary/40"
+                        : "bg-white/5 hover:bg-white/10 text-white"
+                    }`}
+                  >
+                    <MdEqualizer size={20} />
+                  </button>
 
-                <div className="w-10 hidden md:block" />
+                  <button
+                    onClick={() => handleOpenMobileSheet("queue")}
+                    className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-white transition-colors md:hidden"
+                    aria-label="Open queue"
+                  >
+                    <span className="text-xs font-bold text-primary font-mono">{queue.length}</span>
+                  </button>
+                </div>
               </div>
+
+              {/* Quick Equalizer Modal Inside Fullscreen Player */}
+              <AnimatePresence>
+                {eqOpen && (
+                  <m.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={() => setEqOpen(false)}
+                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+                  >
+                    <m.div
+                      initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                      transition={{ duration: 0.18 }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full max-w-lg rounded-3xl bg-[#121216]/95 border border-white/15 p-4 sm:p-5 shadow-2xl space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-white flex items-center gap-2">
+                          <MdEqualizer size={18} className="text-primary" />
+                          Sound Equalizer
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEqOpen(false)}
+                          aria-label="Close Equalizer"
+                          className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <MdClose size={18} />
+                        </button>
+                      </div>
+                      <EqualizerPanel compact />
+                    </m.div>
+                  </m.div>
+                )}
+              </AnimatePresence>
 
               {/* Main Middle Content Area */}
               <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">

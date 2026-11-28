@@ -40,6 +40,7 @@ export const usePlayerDispatch = () => {
 export const PlayerProvider = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [volume, setVolumeState] = useState(() => {
     const saved = localStorage.getItem("rhythmbox_volume");
     return saved ? parseFloat(saved) : 1;
@@ -852,7 +853,29 @@ export const PlayerProvider = ({ children }) => {
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (
+        ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) ||
+        e.target.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.key === "?" || (e.code === "Slash" && e.shiftKey)) {
+        e.preventDefault();
+        setIsShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.code === "Escape") {
+        if (isShortcutsOpen) {
+          setIsShortcutsOpen(false);
+          return;
+        }
+        if (isFullScreen) {
+          setIsFullScreen(false);
+          return;
+        }
+      }
 
       switch (e.code) {
         case "Space":
@@ -906,12 +929,21 @@ export const PlayerProvider = ({ children }) => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlayPause, playNextSong, playPreviousSong, volume, setVolume]);
+  }, [
+    togglePlayPause,
+    playNextSong,
+    playPreviousSong,
+    volume,
+    setVolume,
+    isShortcutsOpen,
+    isFullScreen,
+  ]);
 
   // Memoized State Context (re-renders only when player properties change, NOT on animation frames)
   const stateValue = useMemo(() => ({
     isPlaying,
     isFullScreen,
+    isShortcutsOpen,
     volume,
     currentSong,
     currentSongIndex,
@@ -931,6 +963,7 @@ export const PlayerProvider = ({ children }) => {
   }), [
     isPlaying,
     isFullScreen,
+    isShortcutsOpen,
     volume,
     currentSong,
     currentSongIndex,
@@ -952,6 +985,7 @@ export const PlayerProvider = ({ children }) => {
   // Memoized Dispatch Context (stable callbacks)
   const dispatchValue = useMemo(() => ({
     setIsFullScreen,
+    setIsShortcutsOpen,
     setVolume,
     togglePlayPause,
     playSong,
@@ -983,6 +1017,7 @@ export const PlayerProvider = ({ children }) => {
     audioRef: audioRefProxy,
   }), [
     setIsFullScreen,
+    setIsShortcutsOpen,
     setVolume,
     togglePlayPause,
     playSong,

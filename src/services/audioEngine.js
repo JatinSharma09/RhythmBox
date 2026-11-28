@@ -9,6 +9,8 @@
  */
 
 import offlineDownloads from './offlineDownloads';
+import { settingsManager } from './settingsManager';
+import { equalizerEngine } from './equalizer';
 
 class AudioEngine {
   constructor() {
@@ -24,6 +26,8 @@ class AudioEngine {
     };
     if (typeof Audio !== 'undefined') {
       this.audio.preload = 'auto';
+      // Required so Web Audio API can read CDN audio without CORS tainting
+      this.audio.crossOrigin = 'anonymous';
     }
 
     // Playback settings
@@ -52,6 +56,23 @@ class AudioEngine {
     this.onErrorCallback = null;
 
     this._setupAudioListeners();
+    this._corsRetriedSession = -1;
+    this._setupDspSync();
+  }
+
+  _setupDspSync() {
+    this._applyCurrentDsp();
+    settingsManager.subscribe((settings) => {
+      equalizerEngine.applySettings(this.audio, settings);
+      if (this.isPlaying) {
+        equalizerEngine.resumeContext();
+      }
+    });
+  }
+
+  _applyCurrentDsp() {
+    const settings = settingsManager.getSettings();
+    equalizerEngine.applySettings(this.audio, settings);
   }
 
   // Backward compatibility getter for existing code accessing audioEngine.activeAudio
@@ -102,6 +123,23 @@ class AudioEngine {
       // Ignore intentional abort errors (code 1 = MEDIA_ERR_ABORTED)
       if (this.audio.error && this.audio.error.code === 1) return;
 
+      // Safety fallback: if a third-party stream rejects CORS when Web Audio is not attached, retry cleanly without crossOrigin
+      if (
+        this.audio.crossOrigin &&
+        !equalizerEngine.ctx &&
+        this._corsRetriedSession !== this.sessionId &&
+        typeof this.audio.src === 'string' &&
+        !this.audio.src.startsWith('blob:')
+      ) {
+        this._corsRetriedSession = this.sessionId;
+        const retryUrl = this.audio.src;
+        this.audio.crossOrigin = null;
+        this.audio.removeAttribute?.('crossorigin');
+        this.audio.src = retryUrl;
+        this.audio.play().catch(() => {});
+        return;
+      }
+
       const now = Date.now();
       if (now - this.lastErrorTime < 4000) return;
       this.lastErrorTime = now;
@@ -148,6 +186,9 @@ class AudioEngine {
     const isSameSrc = currentSrc === effectiveUrl || currentSrc.endsWith(effectiveUrl);
 
     if (!isSameSrc) {
+      if (typeof Audio !== 'undefined' && !equalizerEngine.ctx && !this.audio.crossOrigin) {
+        this.audio.crossOrigin = 'anonymous';
+      }
       // Setting .src directly initiates loading without calling .load(), which preserves the browser user-gesture token
       this.audio.src = effectiveUrl;
     } else {
@@ -168,6 +209,9 @@ class AudioEngine {
 
     this.audio.volume = this.targetVolume;
     this.audio.playbackRate = this.playbackRate;
+
+    this._applyCurrentDsp();
+    equalizerEngine.resumeContext();
 
     try {
       const playPromise = this.audio.play();
@@ -196,6 +240,8 @@ class AudioEngine {
   async resume() {
     if (this.audio.src) {
       try {
+        this._applyCurrentDsp();
+        await equalizerEngine.resumeContext();
         await this.audio.play();
         this.isPlaying = true;
         this._notifyState();

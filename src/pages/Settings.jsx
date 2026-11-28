@@ -25,10 +25,13 @@ import offlineDownloads from "../services/offlineDownloads";
 import { useToast } from "../context/ToastContext";
 import { AVAILABLE_PROVIDERS } from "../services/lyricsProviders";
 import { AUDIO_QUALITIES } from "../utils/songUtils";
+import { usePlayerDispatch } from "../context/PlayerContext";
+import EqualizerPanel from "../components/EqualizerPanel";
 
 const Settings = () => {
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { setIsShortcutsOpen } = usePlayerDispatch();
   const fileInputRef = useRef(null);
 
   // Settings & Timer State
@@ -375,6 +378,14 @@ const Settings = () => {
                       );
                     })}
                   </div>
+                </div>
+
+                {/* 5-Band Web Audio Equalizer */}
+                <div className="space-y-2 border-t border-white/5 pt-5">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    Sound Equalizer
+                  </label>
+                  <EqualizerPanel />
                 </div>
 
                 {/* Secondary Toggles */}
@@ -874,18 +885,27 @@ const Settings = () => {
                 transition={{ duration: 0.18 }}
                 className="hidden md:block bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
               >
-                <div className="flex items-center gap-3 border-b border-white/5 pb-4">
-                  <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-400">
-                    <FiCommand size={22} />
+                <div className="flex items-center justify-between gap-3 border-b border-white/5 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-400">
+                      <FiCommand size={22} />
+                    </div>
+                    <div>
+                      <h2 className="text-lg md:text-xl font-bold text-white">
+                        Keyboard Shortcuts
+                      </h2>
+                      <p className="text-xs text-gray-400">
+                        High-efficiency desktop hotkeys for instant playback control.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-lg md:text-xl font-bold text-white">
-                      Keyboard Shortcuts
-                    </h2>
-                    <p className="text-xs text-gray-400">
-                      High-efficiency desktop hotkeys for instant playback control.
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsShortcutsOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+                  >
+                    Open Overlay (?)
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -896,6 +916,8 @@ const Settings = () => {
                     { key: "Arrow Up / Down", desc: "Volume up / down 10%" },
                     { key: "M", desc: "Mute / Unmute" },
                     { key: "F", desc: "Toggle Fullscreen player" },
+                    { key: "Esc", desc: "Close overlay / Exit fullscreen" },
+                    { key: "?", desc: "Toggle Keyboard Shortcuts modal" },
                   ].map((sc) => (
                     <div
                       key={sc.key}

@@ -94,6 +94,25 @@ describe("settingsManager", () => {
     expect(settingsManager.getSettings().audioQuality).toBe("96kbps");
   });
 
+  it("persists equalizer enabled state, presets, and normalized bands", () => {
+    const initial = settingsManager.getSettings();
+    expect(initial.eqEnabled).toBe(false);
+    expect(initial.eqPreset).toBe("flat");
+    expect(initial.eqBands).toEqual([0, 0, 0, 0, 0]);
+
+    settingsManager.setSetting("eqEnabled", true);
+    settingsManager.setSetting("eqPreset", "bass-boost");
+    let updated = settingsManager.getSettings();
+    expect(updated.eqEnabled).toBe(true);
+    expect(updated.eqPreset).toBe("bass-boost");
+    expect(updated.eqBands).toEqual([6, 4.5, 0, -1, 1]);
+
+    settingsManager.setSetting("eqBands", [15, -20, 2, 0, 1]);
+    updated = settingsManager.getSettings();
+    expect(updated.eqBands).toEqual([12, -12, 2, 0, 1]);
+    expect(updated.eqPreset).toBe("custom");
+  });
+
   it("synchronizes lyricsFontSize with rhythmbox_lyrics_scale", () => {
     settingsManager.setSetting("lyricsFontSize", "large");
     expect(localStorage.getItem("rhythmbox_lyrics_scale")).toBe("1.25");

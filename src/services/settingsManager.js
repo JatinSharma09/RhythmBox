@@ -4,6 +4,8 @@
  * backup export/import (JSON portability), and storage usage tracking.
  */
 
+import { getPresetGains, matchEqPreset, normalizeEqBands } from "./equalizer";
+
 const STORAGE_KEYS = {
   AUDIO_QUALITY: "rhythmbox_audio_quality",
   LYRICS_PROVIDER: "rhythmbox_lyrics_provider",
@@ -13,6 +15,9 @@ const STORAGE_KEYS = {
   AUTOPLAY: "rhythmbox_autoplay",
   VOLUME_NORMALIZATION: "rhythmbox_volume_normalization",
   QUEUE_PERSISTENCE: "rhythmbox_queue_persistence",
+  EQ_ENABLED: "rhythmbox_eq_enabled",
+  EQ_PRESET: "rhythmbox_eq_preset",
+  EQ_BANDS: "rhythmbox_eq_bands",
 };
 
 export const FONT_SIZE_TO_SCALE = {
@@ -41,6 +46,9 @@ const DEFAULT_SETTINGS = {
   autoplay: true, // boolean
   volumeNormalization: false, // boolean
   queuePersistence: true, // boolean
+  eqEnabled: false, // boolean
+  eqPreset: "flat", // 'flat' | 'bass-boost' | 'vocal' | 'pop' | 'rock' | 'electronic' | 'treble' | 'custom'
+  eqBands: [0, 0, 0, 0, 0], // dB values in [-12, 12]
 };
 
 class SettingsManager {
@@ -78,6 +86,21 @@ class SettingsManager {
         ? localStorage.getItem(STORAGE_KEYS.QUEUE_PERSISTENCE) === "true"
         : DEFAULT_SETTINGS.queuePersistence;
 
+      const eqEnabled = localStorage.getItem(STORAGE_KEYS.EQ_ENABLED) !== null
+        ? localStorage.getItem(STORAGE_KEYS.EQ_ENABLED) === "true"
+        : DEFAULT_SETTINGS.eqEnabled;
+      const rawEqBands = localStorage.getItem(STORAGE_KEYS.EQ_BANDS);
+      let parsedBands = DEFAULT_SETTINGS.eqBands;
+      if (rawEqBands) {
+        try {
+          parsedBands = normalizeEqBands(JSON.parse(rawEqBands));
+        } catch {
+          parsedBands = [...DEFAULT_SETTINGS.eqBands];
+        }
+      }
+      const savedPreset = localStorage.getItem(STORAGE_KEYS.EQ_PRESET);
+      const eqPreset = savedPreset || matchEqPreset(parsedBands);
+
       return {
         audioQuality,
         lyricsProvider,
@@ -88,6 +111,9 @@ class SettingsManager {
         autoplay,
         volumeNormalization,
         queuePersistence,
+        eqEnabled,
+        eqPreset,
+        eqBands: parsedBands,
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -133,6 +159,24 @@ class SettingsManager {
         case "queuePersistence":
           localStorage.setItem(STORAGE_KEYS.QUEUE_PERSISTENCE, String(Boolean(value)));
           break;
+        case "eqEnabled":
+          localStorage.setItem(STORAGE_KEYS.EQ_ENABLED, String(Boolean(value)));
+          break;
+        case "eqPreset": {
+          const presetId = String(value || "flat");
+          localStorage.setItem(STORAGE_KEYS.EQ_PRESET, presetId);
+          if (presetId !== "custom") {
+            const presetBands = getPresetGains(presetId);
+            localStorage.setItem(STORAGE_KEYS.EQ_BANDS, JSON.stringify(presetBands));
+          }
+          break;
+        }
+        case "eqBands": {
+          const normalized = normalizeEqBands(value);
+          localStorage.setItem(STORAGE_KEYS.EQ_BANDS, JSON.stringify(normalized));
+          localStorage.setItem(STORAGE_KEYS.EQ_PRESET, matchEqPreset(normalized));
+          break;
+        }
         default:
           break;
       }

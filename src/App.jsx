@@ -7,6 +7,8 @@ import Navbar from "./components/Navbar";
 import Player from "./components/Player";
 import PageSkeletonFallback from "./components/PageSkeletonFallback";
 import ReloadPrompt from "./components/ReloadPrompt";
+import ShortcutsModal from "./components/ShortcutsModal";
+import DocumentTitleManager from "./components/DocumentTitleManager";
 
 // Route-level code splitting
 const Home = lazy(() => import("./pages/Home"));
@@ -61,6 +63,10 @@ const App = () => {
 
             {/* In-App PWA Update Available Prompt */}
             <ReloadPrompt />
+
+            {/* Global Keyboard Shortcuts Overlay & Dynamic Tab Title */}
+            <ShortcutsModal />
+            <DocumentTitleManager />
           </div>
         </BrowserRouter>
       </PlayerProvider>
