@@ -117,12 +117,12 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const isFav = favorites?.some((f) => f.id === currentSong?.id);
   const currentDownloadState = currentSong?.id
     ? (() => {
-        const isDone = downloadSnapshot.downloads?.some((d) => String(d.id) === String(currentSong.id));
-        const activeEntry = downloadSnapshot.active?.find((a) => String(a.id) === String(currentSong.id));
-        if (activeEntry) return { status: "downloading", progress: activeEntry.progress };
-        if (isDone) return { status: "downloaded", progress: 100 };
-        return { status: "idle", progress: 0 };
-      })()
+      const isDone = downloadSnapshot.downloads?.some((d) => String(d.id) === String(currentSong.id));
+      const activeEntry = downloadSnapshot.active?.find((a) => String(a.id) === String(currentSong.id));
+      if (activeEntry) return { status: "downloading", progress: activeEntry.progress };
+      if (isDone) return { status: "downloaded", progress: 100 };
+      return { status: "idle", progress: 0 };
+    })()
     : { status: "idle", progress: 0 };
 
   const handleToggleDownload = async () => {
@@ -213,11 +213,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     onClick={() => setEqOpen((prev) => !prev)}
                     aria-label="Open Equalizer"
                     title="Equalizer"
-                    className={`p-2 rounded-full transition-colors cursor-pointer ${
-                      eqOpen
+                    className={`p-2 rounded-full transition-colors cursor-pointer ${eqOpen
                         ? "bg-primary/20 text-primary border border-primary/40"
                         : "bg-white/5 hover:bg-white/10 text-white"
-                    }`}
+                      }`}
                   >
                     <MdEqualizer size={20} />
                   </button>
@@ -334,16 +333,15 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                             currentDownloadState.status === "downloaded"
                               ? "Downloaded (Click to remove)"
                               : currentDownloadState.status === "downloading"
-                              ? `Downloading ${currentDownloadState.progress}% (Click to cancel)`
-                              : "Download offline"
+                                ? `Downloading ${currentDownloadState.progress}% (Click to cancel)`
+                                : "Download offline"
                           }
-                          className={`p-2 rounded-full transition-colors cursor-pointer ${
-                            currentDownloadState.status === "downloaded"
+                          className={`p-2 rounded-full transition-colors cursor-pointer ${currentDownloadState.status === "downloaded"
                               ? "text-primary"
                               : currentDownloadState.status === "downloading"
-                              ? "text-primary animate-pulse"
-                              : "text-gray-400 hover:text-white"
-                          }`}
+                                ? "text-primary animate-pulse"
+                                : "text-gray-400 hover:text-white"
+                            }`}
                         >
                           {currentDownloadState.status === "downloaded" ? (
                             <MdOfflinePin size={22} />
@@ -356,9 +354,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <button
                           onClick={() => toggleFavorite(currentSong)}
                           aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-                          className={`p-2 rounded-full flex-shrink-0 transition-colors cursor-pointer ${
-                            isFav ? "text-red-500" : "text-gray-400 hover:text-white"
-                          }`}
+                          className={`p-2 rounded-full flex-shrink-0 transition-colors cursor-pointer ${isFav ? "text-red-500" : "text-gray-400 hover:text-white"
+                            }`}
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -389,9 +386,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     <button
                       onClick={toggleShuffle}
                       aria-label="Toggle shuffle"
-                      className={`p-2 transition-colors ${
-                        shuffle ? "text-primary" : "text-gray-400 hover:text-white"
-                      }`}
+                      className={`p-2 transition-colors ${shuffle ? "text-primary" : "text-gray-400 hover:text-white"
+                        }`}
                     >
                       <MdShuffle size={22} className="md:w-6 md:h-6" />
                     </button>
@@ -427,9 +423,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     <button
                       onClick={toggleRepeat}
                       aria-label="Toggle repeat"
-                      className={`p-2 transition-colors ${
-                        repeat > 0 ? "text-primary" : "text-gray-400 hover:text-white"
-                      }`}
+                      className={`p-2 transition-colors ${repeat > 0 ? "text-primary" : "text-gray-400 hover:text-white"
+                        }`}
                     >
                       {repeat === 2 ? <MdRepeatOne size={22} className="md:w-6 md:h-6" /> : <MdRepeat size={22} className="md:w-6 md:h-6" />}
                     </button>
@@ -443,21 +438,19 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/15 backdrop-blur-md">
                       <button
                         onClick={() => setActiveTab("queue")}
-                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 outline-none focus:outline-none ${
-                          activeTab === "queue"
+                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 outline-none focus:outline-none ${activeTab === "queue"
                             ? "bg-white text-black shadow-md"
                             : "text-gray-300 hover:text-white"
-                        }`}
+                          }`}
                       >
                         Up Next ({queue.length})
                       </button>
                       <button
                         onClick={() => setActiveTab("lyrics")}
-                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${
-                          activeTab === "lyrics"
+                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${activeTab === "lyrics"
                             ? "bg-white text-black shadow-md"
                             : "text-gray-300 hover:text-white"
-                        }`}
+                          }`}
                       >
                         <MdOutlineLyrics size={16} />
                         Lyrics
@@ -613,22 +606,20 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <button
                           type="button"
                           onClick={() => setMobileSheetTab("queue")}
-                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 outline-none focus:outline-none ${
-                            mobileSheetTab === "queue"
+                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 outline-none focus:outline-none ${mobileSheetTab === "queue"
                               ? "bg-white text-black shadow-md"
                               : "text-white/60 hover:text-white"
-                          }`}
+                            }`}
                         >
                           Up next ({queue.length})
                         </button>
                         <button
                           type="button"
                           onClick={() => setMobileSheetTab("lyrics")}
-                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${
-                            mobileSheetTab === "lyrics"
+                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${mobileSheetTab === "lyrics"
                               ? "bg-white text-black shadow-md"
                               : "text-white/60 hover:text-white"
-                          }`}
+                            }`}
                         >
                           <MdOutlineLyrics size={14} />
                           Lyrics
@@ -675,11 +666,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                                 <button
                                   key={chip}
                                   onClick={() => setQueueFilter(chip)}
-                                  className={`px-3 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
-                                    queueFilter === chip
+                                  className={`px-3 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap transition-colors ${queueFilter === chip
                                       ? "bg-white text-black"
                                       : "bg-white/10 text-gray-300 hover:bg-white/15"
-                                  }`}
+                                    }`}
                                 >
                                   {chip}
                                 </button>
