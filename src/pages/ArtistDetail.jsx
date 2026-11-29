@@ -4,8 +4,9 @@ import { PlayerContext } from "../context/PlayerContext";
 import api from "../services/apiClient";
 import { normalizeSong, extractImageUrl } from "../utils/songUtils";
 import SongContextMenu from "../components/SongContextMenu";
+import MediaHeroHeader from "../components/MediaHeroHeader";
+import LivingEqualizer from "../components/LivingEqualizer";
 import {
-  MdArrowBack,
   MdPlayArrow,
   MdShuffle,
   MdQueueMusic,
@@ -34,7 +35,8 @@ const ArtistDetail = () => {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { playSong, setQueue, addMultipleToQueue, cleanTitle } = useContext(PlayerContext);
+  const { playSong, setQueue, addMultipleToQueue, cleanTitle, currentSong, isPlaying } =
+    useContext(PlayerContext);
 
   const [artist, setArtist] = useState(location.state?.artist || null);
   const [loading, setLoading] = useState(true);
@@ -99,20 +101,20 @@ const ArtistDetail = () => {
 
   if (loading && !artist) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-white p-6">
+      <div className="flex flex-col items-center justify-center h-full text-ink p-6">
         <FaSpinner className="animate-spin text-primary text-4xl mb-4" />
-        <p className="text-gray-400 text-sm">Loading artist profile...</p>
+        <p className="text-ink-muted text-sm">Loading artist profile...</p>
       </div>
     );
   }
 
   if (error && !artist) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-white p-6 text-center">
-        <p className="text-gray-400 mb-4">{error}</p>
+      <div className="flex flex-col items-center justify-center h-full text-ink p-6 text-center">
+        <p className="text-ink-muted mb-4">{error}</p>
         <button
           onClick={() => navigate(-1)}
-          className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-sm font-medium text-white cursor-pointer"
+          className="px-4 py-2 rounded-full bg-tint hover:bg-tint-hover border border-line text-sm font-medium text-ink cursor-pointer"
         >
           Go back
         </button>
@@ -123,95 +125,68 @@ const ArtistDetail = () => {
   const followers = formatCount(artist?.followerCount || artist?.fanCount);
 
   return (
-    <div className="min-h-full bg-background relative overflow-x-hidden pb-36 md:pb-28">
-      {/* Blurred Ambient Hero Backdrop */}
-      <div
-        className="absolute inset-x-0 top-0 h-80 md:h-96 blur-3xl opacity-35 pointer-events-none"
-        style={{
-          backgroundImage: `url(${artistImage})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      />
-      <div className="absolute inset-x-0 top-0 h-80 md:h-96 bg-gradient-to-b from-black/40 via-background/80 to-background pointer-events-none" />
-
-      <div className="relative z-10 max-w-6xl mx-auto px-4 md:px-8 pt-4 space-y-8">
-        {/* Back Navigation */}
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold text-white backdrop-blur-md transition-colors cursor-pointer"
-        >
-          <MdArrowBack size={16} />
-          Back
-        </button>
-
-        {/* Artist Hero Section */}
-        <div className="flex flex-col md:flex-row items-center md:items-end gap-6 text-center md:text-left">
-          <img
-            src={artistImage}
-            alt={artist?.name || "Artist"}
-            className="w-36 h-36 sm:w-44 sm:h-44 md:w-52 md:h-52 rounded-full object-cover shadow-2xl border-2 border-white/15 bg-white/5 flex-shrink-0"
-          />
-
-          <div className="flex-1 min-w-0 space-y-3">
+    <div className="min-h-full bg-background relative overflow-x-hidden pb-44 md:pb-28">
+      <div className="max-w-6xl mx-auto px-4 md:px-8 pt-2 space-y-8">
+        <MediaHeroHeader
+          image={artistImage}
+          alt={artist?.name || "Artist"}
+          circular
+          eyebrow={
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/25 text-primary text-xs font-semibold">
               {artist?.isVerified && <MdVerified size={14} />}
               <span>{artist?.dominantType ? `${artist.dominantType} Artist` : "Artist"}</span>
             </div>
-
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white tracking-tight truncate">
-              {cleanTitle(artist?.name || artist?.title || "Artist")}
-            </h1>
-
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs md:text-sm text-gray-300">
+          }
+          title={cleanTitle(artist?.name || artist?.title || "Artist")}
+          meta={
+            <>
               {followers && <span>{followers} Listeners</span>}
               {artist?.dominantLanguage && (
                 <>
-                  <span className="text-gray-600">•</span>
+                  <span className="text-ink-subtle">•</span>
                   <span className="capitalize">{artist.dominantLanguage}</span>
                 </>
               )}
               {topSongs.length > 0 && (
                 <>
-                  <span className="text-gray-600">•</span>
+                  <span className="text-ink-subtle">•</span>
                   <span>{topSongs.length} Popular Tracks</span>
                 </>
               )}
-            </div>
-
-            {/* Action Controls */}
-            {topSongs.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+            </>
+          }
+          actions={
+            topSongs.length > 0 && (
+              <>
                 <button
                   onClick={handlePlayAll}
-                  className="flex items-center gap-2 bg-primary hover:bg-green-400 text-black px-6 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-all cursor-pointer"
+                  className="flex items-center gap-2 bg-primary hover:opacity-90 text-on-primary px-6 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-transform hover:scale-105 cursor-pointer"
                 >
                   <MdPlayArrow size={22} />
                   Play Top Songs
                 </button>
                 <button
                   onClick={handleShuffleAll}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
+                  className="flex items-center gap-2 bg-tint hover:bg-tint-hover border border-line text-ink px-5 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <MdShuffle size={18} />
                   Shuffle
                 </button>
                 <button
                   onClick={handleQueueAll}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
+                  className="flex items-center gap-2 bg-tint hover:bg-tint-hover border border-line text-ink px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <MdQueueMusic size={18} />
                   Add to Queue
                 </button>
-              </div>
-            )}
-          </div>
-        </div>
+              </>
+            )
+          }
+        />
 
         {/* Loading indicator for partial refresh */}
         {loading && (
-          <div className="flex items-center gap-2 text-xs text-gray-400">
+          <div className="flex items-center gap-2 text-xs text-ink-muted">
             <FaSpinner className="animate-spin text-primary" />
             <span>Refreshing discography...</span>
           </div>
@@ -219,81 +194,95 @@ const ArtistDetail = () => {
 
         {/* Popular Tracks Section */}
         {topSongs.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-xl md:text-2xl font-display font-bold text-white">
+          <section className="space-y-4 content-auto">
+            <h2 className="text-xl md:text-2xl font-display font-bold text-ink">
               Popular Tracks
             </h2>
-            <div className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-2xl divide-y divide-white/5 overflow-hidden">
-              {topSongs.map((song, idx) => (
-                <div
-                  key={`${song.id}-${idx}`}
-                  onClick={() => playSong(song)}
-                  className="grid grid-cols-[28px_44px_1fr_auto] gap-3 items-center px-3 md:px-4 py-2.5 hover:bg-white/[0.05] transition-colors cursor-pointer group"
-                >
-                  <span className="text-xs font-mono text-gray-500 group-hover:text-primary text-center">
-                    {idx + 1}
-                  </span>
-
-                  <img
-                    src={song.image}
-                    alt={cleanTitle(song.title)}
-                    className="w-11 h-11 rounded-lg object-cover bg-white/5"
-                    loading="lazy"
-                  />
-
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">
-                      {cleanTitle(song.title)}
-                    </p>
-                    <p className="text-xs text-gray-400 truncate">
-                      {song.album && song.album !== "RhythmBox" ? (
-                        <span
-                          onClick={(e) => {
-                            if (song.albumId) {
-                              e.stopPropagation();
-                              navigate(`/album/${song.albumId}`);
-                            }
-                          }}
-                          className={song.albumId ? "hover:text-white hover:underline" : ""}
-                        >
-                          {cleanTitle(song.album)}
-                        </span>
+            <div className="rb-card rounded-2xl divide-y divide-line overflow-hidden">
+              {topSongs.map((song, idx) => {
+                const isActive =
+                  currentSong?.id && String(currentSong.id) === String(song.id);
+                return (
+                  <div
+                    key={`${song.id}-${idx}`}
+                    onClick={() => playSong(song)}
+                    className={`grid grid-cols-[28px_44px_1fr_auto] gap-3 items-center px-3 md:px-4 py-2.5 transition-colors cursor-pointer group ${
+                      isActive ? "bg-primary/12" : "hover:bg-tint"
+                    }`}
+                  >
+                    <span className="text-xs font-mono text-ink-subtle group-hover:text-primary flex items-center justify-center">
+                      {isActive ? (
+                        <LivingEqualizer isPlaying={isPlaying} className="text-primary h-3 w-3" />
                       ) : (
-                        song.artist
+                        idx + 1
                       )}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500 tabular-nums hidden sm:inline">
-                      {formatDuration(song.duration)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setMenuState({
-                          open: true,
-                          song,
-                          rect: e.currentTarget.getBoundingClientRect(),
-                        });
-                      }}
-                      aria-label={`Options for ${cleanTitle(song.title)}`}
-                      className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                    >
-                      <MdMoreVert size={18} />
-                    </button>
+
+                    <img
+                      src={song.image}
+                      alt={cleanTitle(song.title)}
+                      className="w-11 h-11 rounded-lg object-cover bg-tint"
+                      loading="lazy"
+                    />
+
+                    <div className="min-w-0">
+                      <p
+                        className={`text-sm font-semibold truncate transition-colors ${
+                          isActive ? "text-primary" : "text-ink group-hover:text-primary"
+                        }`}
+                      >
+                        {cleanTitle(song.title)}
+                      </p>
+                      <p className="text-xs text-ink-muted truncate">
+                        {song.album && song.album !== "RhythmBox" ? (
+                          <span
+                            onClick={(e) => {
+                              if (song.albumId) {
+                                e.stopPropagation();
+                                navigate(`/album/${song.albumId}`);
+                              }
+                            }}
+                            className={song.albumId ? "hover:text-ink hover:underline" : ""}
+                          >
+                            {cleanTitle(song.album)}
+                          </span>
+                        ) : (
+                          song.artist
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-ink-subtle tabular-nums hidden sm:inline">
+                        {formatDuration(song.duration)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuState({
+                            open: true,
+                            song,
+                            rect: e.currentTarget.getBoundingClientRect(),
+                          });
+                        }}
+                        aria-label={`Options for ${cleanTitle(song.title)}`}
+                        className="p-1.5 rounded-full text-ink-muted hover:text-ink hover:bg-tint-hover transition-colors cursor-pointer"
+                      >
+                        <MdMoreVert size={18} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
 
         {/* Top Albums Section */}
         {topAlbums.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-xl md:text-2xl font-display font-bold text-white">
+          <section className="space-y-4 content-auto">
+            <h2 className="text-xl md:text-2xl font-display font-bold text-ink">
               Albums
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -307,9 +296,9 @@ const ArtistDetail = () => {
                     onClick={() =>
                       navigate(`/album/${album.id}`, { state: { album } })
                     }
-                    className="group bg-surface/60 hover:bg-white/[0.06] border border-white/5 rounded-2xl p-3 cursor-pointer transition-all hover:-translate-y-1"
+                    className="group rb-card rounded-2xl p-3 cursor-pointer hover:-translate-y-0.5 shadow-sm hover:shadow-md"
                   >
-                    <div className="aspect-square rounded-xl overflow-hidden bg-white/5 mb-3">
+                    <div className="aspect-square rounded-xl overflow-hidden bg-tint mb-3">
                       <img
                         src={img}
                         alt={album.name || album.title}
@@ -317,10 +306,10 @@ const ArtistDetail = () => {
                         loading="lazy"
                       />
                     </div>
-                    <h3 className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">
+                    <h3 className="text-sm font-semibold text-ink truncate group-hover:text-primary transition-colors">
                       {cleanTitle(album.name || album.title)}
                     </h3>
-                    <p className="text-xs text-gray-400 truncate mt-0.5">
+                    <p className="text-xs text-ink-muted truncate mt-0.5">
                       {album.year || "Album"}
                     </p>
                   </div>
@@ -332,8 +321,8 @@ const ArtistDetail = () => {
 
         {/* Singles Section */}
         {singles.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-xl md:text-2xl font-display font-bold text-white">
+          <section className="space-y-4 content-auto">
+            <h2 className="text-xl md:text-2xl font-display font-bold text-ink">
               Singles & EPs
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -347,9 +336,9 @@ const ArtistDetail = () => {
                     onClick={() =>
                       navigate(`/album/${single.id}`, { state: { album: single } })
                     }
-                    className="group bg-surface/60 hover:bg-white/[0.06] border border-white/5 rounded-2xl p-3 cursor-pointer transition-all hover:-translate-y-1"
+                    className="group rb-card rounded-2xl p-3 cursor-pointer hover:-translate-y-0.5 shadow-sm hover:shadow-md"
                   >
-                    <div className="aspect-square rounded-xl overflow-hidden bg-white/5 mb-3">
+                    <div className="aspect-square rounded-xl overflow-hidden bg-tint mb-3">
                       <img
                         src={img}
                         alt={single.name || single.title}
@@ -357,10 +346,10 @@ const ArtistDetail = () => {
                         loading="lazy"
                       />
                     </div>
-                    <h3 className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">
+                    <h3 className="text-sm font-semibold text-ink truncate group-hover:text-primary transition-colors">
                       {cleanTitle(single.name || single.title)}
                     </h3>
-                    <p className="text-xs text-gray-400 truncate mt-0.5">
+                    <p className="text-xs text-ink-muted truncate mt-0.5">
                       {single.year || "Single"}
                     </p>
                   </div>
@@ -372,9 +361,9 @@ const ArtistDetail = () => {
 
         {/* Artist Bio if available */}
         {Array.isArray(artist?.bio) && artist.bio.length > 0 && (
-          <section className="bg-surface/40 border border-white/5 rounded-2xl p-5 md:p-6 space-y-2">
-            <h2 className="text-lg font-bold text-white">About</h2>
-            <div className="text-xs md:text-sm text-gray-300 leading-relaxed space-y-2">
+          <section className="rb-card rounded-2xl p-5 md:p-6 space-y-2">
+            <h2 className="text-lg font-bold text-ink">About</h2>
+            <div className="text-xs md:text-sm text-ink-muted leading-relaxed space-y-2">
               {artist.bio.map((entry, idx) => (
                 <p key={idx}>{entry.text || entry}</p>
               ))}

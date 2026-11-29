@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { LazyMotion, domAnimation, m, AnimatePresence } from "framer-motion";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import { useToast } from "../context/ToastContext";
 import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
+import { settingsManager } from "../services/settingsManager";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
@@ -39,6 +40,11 @@ import {
   MdOfflinePin,
   MdEqualizer,
   MdClose,
+  MdMoreVert,
+  MdQueueMusic,
+  MdPerson,
+  MdFavorite,
+  MdFavoriteBorder,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
@@ -83,7 +89,33 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const [mobileSheetTab, setMobileSheetTab] = useState("queue"); // "queue" | "lyrics"
   const [queueFilter, setQueueFilter] = useState("all");
   const [eqOpen, setEqOpen] = useState(false);
-  const bgVisualizer = typeof window !== "undefined" ? localStorage.getItem("rhythmbox_bg_visualizer") || "apple-music" : "apple-music";
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [bgVisualizer, setBgVisualizer] = useState(() => settingsManager.getSettings().bgVisualizer);
+  const swipeStartRef = useRef(null);
+
+  useEffect(() => {
+    return settingsManager.subscribe((s) => setBgVisualizer(s.bgVisualizer));
+  }, []);
+
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const handleHeaderTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleHeaderTouchEnd = (e) => {
+    if (!swipeStartRef.current || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - swipeStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - swipeStartRef.current.y;
+    swipeStartRef.current = null;
+    if (dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.4 && !mobileSheetOpen && !eqOpen && !actionsMenuOpen) {
+      onClose();
+    }
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -170,9 +202,13 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
     createPlaylist(label, queue);
   };
 
-  const handleOpenMobileSheet = (tab) => {
-    setMobileSheetTab(tab);
-    setMobileSheetOpen(true);
+  const handleOpenSheetOrTab = (tab) => {
+    if (typeof window !== "undefined" && window.innerWidth >= 768) {
+      setActiveTab(tab);
+    } else {
+      setMobileSheetTab(tab);
+      setMobileSheetOpen(true);
+    }
   };
 
   return (
@@ -180,54 +216,122 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
       <AnimatePresence>
         {isVisible && (
           <m.div
+            data-theme="obsidian"
             initial={{ opacity: 0, y: "100%" }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}
-            transition={{ duration: 0.35, ease: "circOut" }}
-            className="fixed inset-0 z-50 bg-[#09090B] select-none overflow-hidden"
+            transition={{ duration: 0.3, ease: "circOut" }}
+            onTouchStart={handleHeaderTouchStart}
+            onTouchEnd={handleHeaderTouchEnd}
+            className="fixed inset-0 z-[70] bg-[#09090B] text-white select-none overflow-hidden"
           >
             {/* Apple Music Style Dynamic Animated Fluid Mesh Background */}
-            {bgVisualizer !== "minimal-dark" && (
+            {bgVisualizer !== "minimal-dark" && !prefersReducedMotion && (
               <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
             )}
 
             {/* Content Container */}
             <div className="relative z-10 h-full flex flex-col justify-between">
-              {/* Top Header */}
-              <div className="flex items-center justify-between px-4 py-2.5 md:py-4 border-b border-white/10 flex-shrink-0 bg-black/10 backdrop-blur-md">
+              {/* Reference-Inspired Minimal Frosted Top Header */}
+              <div className="flex items-center justify-between px-5 pt-4 pb-2 md:px-8 md:py-4 flex-shrink-0 relative z-30">
                 <button
+                  type="button"
                   onClick={onClose}
                   aria-label="Minimize full screen player"
-                  className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-white transition-colors"
+                  className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
                 >
-                  <MdKeyboardArrowDown size={28} />
+                  <MdKeyboardArrowDown size={25} />
                 </button>
 
-                <span className="text-[11px] font-semibold tracking-widest uppercase text-white/70">
-                  Now Playing
-                </span>
+                <div className="flex flex-col items-center min-w-0 px-3 text-center">
+                  <span className="text-[11px] font-bold tracking-[0.14em] uppercase text-white/90">
+                    Now Playing
+                  </span>
+                  <span className="text-xs text-white/65 truncate max-w-[190px] sm:max-w-[280px] mt-0.5">
+                    {cleanTitle(currentSong?.album) || "RhythmBox"}
+                  </span>
+                </div>
 
-                <div className="flex items-center gap-2">
+                <div className="relative flex-shrink-0">
                   <button
                     type="button"
-                    onClick={() => setEqOpen((prev) => !prev)}
-                    aria-label="Open Equalizer"
-                    title="Equalizer"
-                    className={`p-2 rounded-full transition-colors cursor-pointer ${eqOpen
-                        ? "bg-primary/20 text-primary border border-primary/40"
-                        : "bg-white/5 hover:bg-white/10 text-white"
-                      }`}
+                    onClick={() => setActionsMenuOpen((prev) => !prev)}
+                    aria-label="Player options menu"
+                    aria-expanded={actionsMenuOpen}
+                    className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-colors cursor-pointer"
                   >
-                    <MdEqualizer size={20} />
+                    <MdMoreVert size={22} />
                   </button>
 
-                  <button
-                    onClick={() => handleOpenMobileSheet("queue")}
-                    className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-white transition-colors md:hidden"
-                    aria-label="Open queue"
-                  >
-                    <span className="text-xs font-bold text-primary font-mono">{queue.length}</span>
-                  </button>
+                  {actionsMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setActionsMenuOpen(false)}
+                      />
+                      <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#16161C]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            setEqOpen(true);
+                          }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                        >
+                          <MdEqualizer size={18} className="text-primary" />
+                          <span>Sound Equalizer</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            handleToggleDownload();
+                          }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                        >
+                          {currentDownloadState.status === "downloaded" ? (
+                            <MdOfflinePin size={18} className="text-primary" />
+                          ) : (
+                            <MdDownloadForOffline size={18} className="text-white/75" />
+                          )}
+                          <span>
+                            {currentDownloadState.status === "downloaded"
+                              ? "Downloaded Offline"
+                              : currentDownloadState.status === "downloading"
+                              ? `Downloading (${currentDownloadState.progress}%)`
+                              : "Download Offline"}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            handleGoToArtist();
+                          }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                        >
+                          <MdPerson size={18} className="text-white/75" />
+                          <span>Go to Artist</span>
+                        </button>
+
+                        {queue.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActionsMenuOpen(false);
+                              handleSaveQueue();
+                            }}
+                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                          >
+                            <MdBookmarkBorder size={18} className="text-white/75" />
+                            <span>Save Queue as Playlist</span>
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -271,163 +375,167 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
 
               {/* Main Middle Content Area */}
               <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
-                {/* Left Section (Player view on Desktop, Main screen on Mobile) */}
-                <div className="flex flex-col items-center justify-between sm:justify-center px-4 md:px-10 py-3 md:py-6 w-full md:w-[48%] h-full overflow-hidden">
+                {/* Left Section (Reference-Inspired Mobile & Desktop Player Column) */}
+                <div className="flex flex-col items-center justify-between md:justify-center px-6 md:px-10 pt-2 pb-6 md:py-6 w-full md:w-[48%] h-full overflow-hidden max-w-[430px] md:max-w-none mx-auto">
                   {/* Album Art with Ambient Colored Glow */}
-                  <div className="relative flex items-center justify-center my-auto sm:my-0 sm:mb-6 md:mb-8 flex-shrink-0">
-                    {/* Ambient Colored Glow directly behind the art */}
+                  <div className="relative flex items-center justify-center my-auto md:my-0 md:mb-7 flex-shrink-0 w-full">
                     <div
-                      className="absolute -inset-4 sm:-inset-6 rounded-full blur-2xl opacity-75 pointer-events-none transition-opacity duration-700"
-                      style={{
-                        backgroundImage: currentSong?.image ? `url(${currentSong.image})` : "none",
-                        backgroundSize: "cover",
-                        backgroundPosition: "center",
-                        filter: "blur(32px) saturate(2.4)",
-                        animation: "spin 28s linear infinite",
-                        animationPlayState: isPlaying ? "running" : "paused",
-                      }}
-                    />
-
-                    {/* Album Art with LazyMotion */}
-                    <m.div
-                      initial={{ scale: 0.94, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ delay: 0.15 }}
-                      className="relative z-10 w-[78vw] max-w-[340px] xs:max-w-[360px] sm:w-72 sm:h-72 md:w-80 md:h-80 aspect-square flex-shrink-0"
+                      className="w-[76vw] max-w-[330px] md:w-80 md:h-80 aspect-square relative flex items-center justify-center"
                     >
-                      <img
+                      <div
+                        className="absolute -inset-4 rounded-3xl blur-2xl opacity-65 pointer-events-none transition-opacity duration-700"
+                        style={{
+                          backgroundImage: currentSong?.image ? `url(${currentSong.image})` : "none",
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
+                          filter: "blur(30px) saturate(2.1)",
+                        }}
+                      />
+                      <m.img
+                        initial={{ scale: 0.94, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ delay: 0.1 }}
                         src={currentSong?.image || "https://placehold.co/360x360/222222/FFFFFF?text=Song"}
                         alt={cleanTitle(currentSong?.title) || "Song art"}
                         width="360"
                         height="360"
                         decoding="async"
-                        className="w-full h-full rounded-2xl object-cover shadow-[0_20px_50px_rgba(0,0,0,0.75)] bg-white/5 border border-white/15"
+                        className="relative z-10 w-full h-full rounded-2xl object-cover shadow-[0_22px_50px_rgba(0,0,0,0.65)] bg-white/5 border border-white/15"
                       />
-                    </m.div>
+                    </div>
                   </div>
 
-                  {/* Song Info (Title + Artist + Heart) */}
-                  <div className="w-full max-w-[320px] xs:max-w-[340px] sm:max-w-[360px] md:max-w-[420px] mb-3 md:mb-6 flex-shrink-0">
+                  {/* Bottom Control Cluster */}
+                  <div className="w-full max-w-[360px] md:max-w-[400px] space-y-5 flex-shrink-0">
+                    {/* Song Info + Favorite Heart Pill */}
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold text-white truncate tracking-tight">
+                        <h1 className="text-xl sm:text-2xl font-display font-bold text-white truncate tracking-tight">
                           {cleanTitle(currentSong?.title) || "No song playing"}
                         </h1>
                         <button
                           type="button"
                           onClick={handleGoToArtist}
-                          className="text-sm md:text-base text-gray-300 hover:text-white hover:underline truncate mt-0.5 block max-w-full text-left cursor-pointer"
+                          className="text-sm sm:text-base text-white/70 hover:text-white hover:underline truncate mt-0.5 block max-w-full text-left cursor-pointer"
                         >
                           {currentSong?.artist || "RhythmBox"}
                         </button>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(currentSong)}
+                        aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+                        className={`w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center flex-shrink-0 transition-all cursor-pointer ${
+                          isFav
+                            ? "bg-red-500/20 border-red-400/50 text-red-400"
+                            : "bg-white/10 hover:bg-white/18 border-white/15 text-white"
+                        }`}
+                      >
+                        {isFav ? <MdFavorite size={20} /> : <MdFavoriteBorder size={20} />}
+                      </button>
+                    </div>
+
+                    {/* Scrubber Progress Bar */}
+                    <FullScreenProgressBar />
+
+                    {/* Primary Transport Row: [ Prev ]  [ ▶ Play / Pause ]  [ Next ] */}
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={playPreviousSong}
+                        aria-label="Previous song"
+                        className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
+                      >
+                        <MdSkipPrevious size={26} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={togglePlayPause}
+                        aria-label={isPlaying ? "Pause" : "Play"}
+                        className="flex-1 h-14 rounded-full bg-white/14 hover:bg-white/22 border border-white/20 backdrop-blur-md flex items-center justify-center gap-2.5 text-base font-bold text-white shadow-xl transition-transform active:scale-95 cursor-pointer"
+                      >
+                        {isPlaying ? (
+                          <>
+                            <FaPause size={17} />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <FaPlay size={16} className="ml-0.5" />
+                            <span>Play</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={playNextSong}
+                        aria-label="Next song"
+                        className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
+                      >
+                        <MdSkipNext size={26} />
+                      </button>
+                    </div>
+
+                    {/* Bottom Utility Pill Row: [ Shuffle ]  [ Lyrics | Queue ]  [ Repeat ] */}
+                    <div className="flex items-center gap-3 pb-safe">
+                      <button
+                        type="button"
+                        onClick={toggleShuffle}
+                        aria-label="Toggle shuffle"
+                        className={`flex-1 h-12 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer ${
+                          shuffle
+                            ? "bg-primary/25 border-primary/50 text-primary"
+                            : "bg-white/10 hover:bg-white/16 border-white/15 text-white/85"
+                        }`}
+                      >
+                        <MdShuffle size={20} />
+                      </button>
+
+                      <div className="flex-[1.35] h-12 rounded-full bg-white/10 border border-white/15 backdrop-blur-md flex items-center overflow-hidden divide-x divide-white/15">
                         <button
-                          onClick={handleToggleDownload}
-                          aria-label={
-                            currentDownloadState.status === "downloaded"
-                              ? "Remove offline download"
-                              : "Download for offline playback"
-                          }
-                          title={
-                            currentDownloadState.status === "downloaded"
-                              ? "Downloaded (Click to remove)"
-                              : currentDownloadState.status === "downloading"
-                                ? `Downloading ${currentDownloadState.progress}% (Click to cancel)`
-                                : "Download offline"
-                          }
-                          className={`p-2 rounded-full transition-colors cursor-pointer ${currentDownloadState.status === "downloaded"
-                              ? "text-primary"
-                              : currentDownloadState.status === "downloading"
-                                ? "text-primary animate-pulse"
-                                : "text-gray-400 hover:text-white"
-                            }`}
+                          type="button"
+                          onClick={() => handleOpenSheetOrTab("lyrics")}
+                          aria-label="Open Lyrics"
+                          title="Lyrics"
+                          className={`flex-1 h-full flex items-center justify-center transition-colors cursor-pointer ${
+                            activeTab === "lyrics" && !mobileSheetOpen
+                              ? "md:bg-white/15 text-primary md:text-white"
+                              : "text-white/85 hover:bg-white/10"
+                          }`}
                         >
-                          {currentDownloadState.status === "downloaded" ? (
-                            <MdOfflinePin size={22} />
-                          ) : currentDownloadState.status === "downloading" ? (
-                            <span className="text-[11px] font-bold font-mono">{currentDownloadState.progress}%</span>
-                          ) : (
-                            <MdDownloadForOffline size={22} />
-                          )}
+                          <MdOutlineLyrics size={20} />
                         </button>
                         <button
-                          onClick={() => toggleFavorite(currentSong)}
-                          aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-                          className={`p-2 rounded-full flex-shrink-0 transition-colors cursor-pointer ${isFav ? "text-red-500" : "text-gray-400 hover:text-white"
-                            }`}
+                          type="button"
+                          onClick={() => handleOpenSheetOrTab("queue")}
+                          aria-label="Open Queue"
+                          title="Up Next Queue"
+                          className={`flex-1 h-full flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                            activeTab === "queue" && !mobileSheetOpen
+                              ? "md:bg-white/15 text-white"
+                              : "text-white/85 hover:bg-white/10"
+                          }`}
                         >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill={isFav ? "currentColor" : "none"}
-                            viewBox="0 0 24 24"
-                            strokeWidth={1.5}
-                            stroke="currentColor"
-                            className="w-6 h-6"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
-                            />
-                          </svg>
+                          <MdQueueMusic size={21} />
                         </button>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={toggleRepeat}
+                        aria-label="Toggle repeat"
+                        className={`flex-1 h-12 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer ${
+                          repeat > 0
+                            ? "bg-primary/25 border-primary/50 text-primary"
+                            : "bg-white/10 hover:bg-white/16 border-white/15 text-white/85"
+                        }`}
+                      >
+                        {repeat === 2 ? <MdRepeatOne size={20} /> : <MdRepeat size={20} />}
+                      </button>
                     </div>
-                  </div>
-
-                  {/* Scrubber Progress Bar */}
-                  <div className="w-full max-w-[320px] xs:max-w-[340px] sm:max-w-[360px] md:max-w-[420px] mb-4 md:mb-7 flex-shrink-0">
-                    <FullScreenProgressBar />
-                  </div>
-
-                  {/* Playback Controls (Clean 5 controls row) */}
-                  <div className="flex items-center justify-center gap-6 sm:gap-7 md:gap-8 mb-4 md:mb-6 flex-shrink-0">
-                    <button
-                      onClick={toggleShuffle}
-                      aria-label="Toggle shuffle"
-                      className={`p-2 transition-colors ${shuffle ? "text-primary" : "text-gray-400 hover:text-white"
-                        }`}
-                    >
-                      <MdShuffle size={22} className="md:w-6 md:h-6" />
-                    </button>
-
-                    <button
-                      onClick={playPreviousSong}
-                      aria-label="Previous song"
-                      className="text-white hover:scale-110 transition-transform active:scale-95"
-                    >
-                      <MdSkipPrevious size={32} className="md:w-9 md:h-9" />
-                    </button>
-
-                    <button
-                      onClick={togglePlayPause}
-                      aria-label={isPlaying ? "Pause" : "Play"}
-                      className="bg-white text-black rounded-full p-4 md:p-5 hover:scale-105 transition-transform active:scale-95 shadow-2xl"
-                    >
-                      {isPlaying ? (
-                        <FaPause className="w-6 h-6 md:w-8 md:h-8 text-black" />
-                      ) : (
-                        <FaPlay className="w-6 h-6 md:w-8 md:h-8 text-black pl-0.5" />
-                      )}
-                    </button>
-
-                    <button
-                      onClick={playNextSong}
-                      aria-label="Next song"
-                      className="text-white hover:scale-110 transition-transform active:scale-95"
-                    >
-                      <MdSkipNext size={32} className="md:w-9 md:h-9" />
-                    </button>
-
-                    <button
-                      onClick={toggleRepeat}
-                      aria-label="Toggle repeat"
-                      className={`p-2 transition-colors ${repeat > 0 ? "text-primary" : "text-gray-400 hover:text-white"
-                        }`}
-                    >
-                      {repeat === 2 ? <MdRepeatOne size={22} className="md:w-6 md:h-6" /> : <MdRepeat size={22} className="md:w-6 md:h-6" />}
-                    </button>
                   </div>
                 </div>
 
@@ -514,25 +622,6 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* MOBILE BOTTOM SLIDING SHELF HANDLE (Frosted Glass Capsule) */}
-              <div className="md:hidden border-t border-white/10 bg-white/[0.04] backdrop-blur-2xl px-6 py-3.5 flex items-center justify-around flex-shrink-0">
-                <button
-                  onClick={() => handleOpenMobileSheet("queue")}
-                  className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-white/70 hover:text-white transition-colors outline-none focus:outline-none"
-                >
-                  <span>Up next</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white font-mono">{queue.length}</span>
-                </button>
-                <div className="h-3 w-px bg-white/15" />
-                <button
-                  onClick={() => handleOpenMobileSheet("lyrics")}
-                  className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-white/70 hover:text-white transition-colors outline-none focus:outline-none"
-                >
-                  <MdOutlineLyrics size={15} className="text-primary" />
-                  <span>Lyrics</span>
-                </button>
               </div>
 
               {/* MOBILE EXPANDED FULL-SCREEN SLIDING BOTTOM SHEET */}

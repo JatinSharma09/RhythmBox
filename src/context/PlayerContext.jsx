@@ -41,6 +41,7 @@ export const PlayerProvider = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [volume, setVolumeState] = useState(() => {
     const saved = localStorage.getItem("rhythmbox_volume");
     return saved ? parseFloat(saved) : 1;
@@ -853,10 +854,25 @@ export const PlayerProvider = ({ children }) => {
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsCommandOpen((prev) => !prev);
+        return;
+      }
+
       if (
         ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) ||
         e.target.isContentEditable
       ) {
+        if (e.code === "Escape" && isCommandOpen) {
+          setIsCommandOpen(false);
+        }
+        return;
+      }
+
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setIsCommandOpen(true);
         return;
       }
 
@@ -867,6 +883,10 @@ export const PlayerProvider = ({ children }) => {
       }
 
       if (e.code === "Escape") {
+        if (isCommandOpen) {
+          setIsCommandOpen(false);
+          return;
+        }
         if (isShortcutsOpen) {
           setIsShortcutsOpen(false);
           return;
@@ -935,6 +955,7 @@ export const PlayerProvider = ({ children }) => {
     playPreviousSong,
     volume,
     setVolume,
+    isCommandOpen,
     isShortcutsOpen,
     isFullScreen,
   ]);
@@ -944,6 +965,7 @@ export const PlayerProvider = ({ children }) => {
     isPlaying,
     isFullScreen,
     isShortcutsOpen,
+    isCommandOpen,
     volume,
     currentSong,
     currentSongIndex,
@@ -964,6 +986,7 @@ export const PlayerProvider = ({ children }) => {
     isPlaying,
     isFullScreen,
     isShortcutsOpen,
+    isCommandOpen,
     volume,
     currentSong,
     currentSongIndex,
@@ -986,6 +1009,7 @@ export const PlayerProvider = ({ children }) => {
   const dispatchValue = useMemo(() => ({
     setIsFullScreen,
     setIsShortcutsOpen,
+    setIsCommandOpen,
     setVolume,
     togglePlayPause,
     playSong,
@@ -1018,6 +1042,7 @@ export const PlayerProvider = ({ children }) => {
   }), [
     setIsFullScreen,
     setIsShortcutsOpen,
+    setIsCommandOpen,
     setVolume,
     togglePlayPause,
     playSong,

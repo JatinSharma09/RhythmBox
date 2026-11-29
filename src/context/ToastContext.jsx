@@ -50,7 +50,7 @@ export const ToastProvider = ({ children }) => {
                 <div
                     role="status"
                     aria-live="polite"
-                    className="fixed bottom-20 sm:bottom-24 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
+                    className="fixed bottom-40 sm:bottom-28 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
                 >
                     <AnimatePresence>
                         {toasts.map((toast) => (
@@ -77,7 +77,7 @@ const ToastItem = ({ toast, onClose }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
             layout
-            className="pointer-events-auto bg-[#1e1e1e] border border-white/10 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 min-w-[280px] max-w-[400px] backdrop-blur-md bg-opacity-95"
+            className="pointer-events-auto rb-dock text-ink px-4 py-3 rounded-2xl flex items-center gap-3 min-w-[260px] max-w-[400px]"
         >
             {icons[toast.type] || icons.info}
             <p className="text-sm font-medium flex-1 truncate">{toast.message}</p>
@@ -90,7 +90,7 @@ const ToastItem = ({ toast, onClose }) => {
                             onClose();
                         }
                     }}
-                    className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 transition-colors cursor-pointer flex-shrink-0"
+                    className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer flex-shrink-0"
                 >
                     {toast.action.label}
                 </button>
@@ -98,7 +98,7 @@ const ToastItem = ({ toast, onClose }) => {
             <button
                 onClick={onClose}
                 aria-label="Close notification"
-                className="text-gray-400 hover:text-white transition-colors p-1 cursor-pointer"
+                className="text-ink-muted hover:text-ink transition-colors p-1 cursor-pointer"
             >
                 <MdClose size={18} />
             </button>

@@ -5,6 +5,12 @@
  */
 
 import { getPresetGains, matchEqPreset, normalizeEqBands } from "./equalizer";
+import {
+  normalizeTheme,
+  normalizeSurfaceStyle,
+  normalizeGlassIntensity,
+  normalizeAccentColor,
+} from "../utils/theme";
 
 const STORAGE_KEYS = {
   AUDIO_QUALITY: "rhythmbox_audio_quality",
@@ -18,6 +24,10 @@ const STORAGE_KEYS = {
   EQ_ENABLED: "rhythmbox_eq_enabled",
   EQ_PRESET: "rhythmbox_eq_preset",
   EQ_BANDS: "rhythmbox_eq_bands",
+  THEME: "rhythmbox_theme",
+  SURFACE_STYLE: "rhythmbox_surface_style",
+  GLASS_INTENSITY: "rhythmbox_glass_intensity",
+  ACCENT_COLOR: "rhythmbox_accent_color",
 };
 
 export const FONT_SIZE_TO_SCALE = {
@@ -49,6 +59,10 @@ const DEFAULT_SETTINGS = {
   eqEnabled: false, // boolean
   eqPreset: "flat", // 'flat' | 'bass-boost' | 'vocal' | 'pop' | 'rock' | 'electronic' | 'treble' | 'custom'
   eqBands: [0, 0, 0, 0, 0], // dB values in [-12, 12]
+  theme: "obsidian", // 'obsidian' | 'amoled' | 'light' | 'system'
+  surfaceStyle: "simple", // 'simple' | 'liquid'
+  glassIntensity: "balanced", // 'subtle' | 'balanced' | 'deep'
+  accentColor: "emerald", // 'emerald' | 'cobalt' | 'violet' | 'rose' | 'cyan' | 'amber' | 'adaptive'
 };
 
 class SettingsManager {
@@ -100,6 +114,10 @@ class SettingsManager {
       }
       const savedPreset = localStorage.getItem(STORAGE_KEYS.EQ_PRESET);
       const eqPreset = savedPreset || matchEqPreset(parsedBands);
+      const theme = normalizeTheme(localStorage.getItem(STORAGE_KEYS.THEME));
+      const surfaceStyle = normalizeSurfaceStyle(localStorage.getItem(STORAGE_KEYS.SURFACE_STYLE));
+      const glassIntensity = normalizeGlassIntensity(localStorage.getItem(STORAGE_KEYS.GLASS_INTENSITY));
+      const accentColor = normalizeAccentColor(localStorage.getItem(STORAGE_KEYS.ACCENT_COLOR));
 
       return {
         audioQuality,
@@ -114,6 +132,10 @@ class SettingsManager {
         eqEnabled,
         eqPreset,
         eqBands: parsedBands,
+        theme,
+        surfaceStyle,
+        glassIntensity,
+        accentColor,
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -177,6 +199,18 @@ class SettingsManager {
           localStorage.setItem(STORAGE_KEYS.EQ_PRESET, matchEqPreset(normalized));
           break;
         }
+        case "theme":
+          localStorage.setItem(STORAGE_KEYS.THEME, normalizeTheme(value));
+          break;
+        case "surfaceStyle":
+          localStorage.setItem(STORAGE_KEYS.SURFACE_STYLE, normalizeSurfaceStyle(value));
+          break;
+        case "glassIntensity":
+          localStorage.setItem(STORAGE_KEYS.GLASS_INTENSITY, normalizeGlassIntensity(value));
+          break;
+        case "accentColor":
+          localStorage.setItem(STORAGE_KEYS.ACCENT_COLOR, normalizeAccentColor(value));
+          break;
         default:
           break;
       }

@@ -193,24 +193,27 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
         ref={menuRef}
         onClick={(e) => e.stopPropagation()}
         style={typeof window !== "undefined" && window.innerWidth >= 768 ? getDesktopStyle() : undefined}
-        className="w-full md:w-60 md:fixed bg-[#18181C]/95 backdrop-blur-2xl border-t md:border border-white/10 rounded-t-3xl md:rounded-2xl shadow-2xl p-3 md:p-2 text-white animate-in fade-in duration-150"
+        className="w-full md:w-64 md:fixed rb-dock rounded-t-3xl md:rounded-2xl p-3 md:p-2 text-ink animate-in fade-in duration-150"
       >
+        {/* Mobile Drag Pill */}
+        <div className="w-10 h-1 rounded-full bg-ink-subtle/40 mx-auto mb-3 md:hidden" />
+
         {/* Mobile Header */}
-        <div className="flex items-center gap-3 pb-3 mb-2 border-b border-white/10 md:hidden">
+        <div className="flex items-center gap-3 pb-3 mb-2 border-b border-line md:hidden">
           <img
             src={song.image}
             alt={displayTitle}
-            className="w-11 h-11 rounded-lg object-cover bg-white/5 flex-shrink-0"
+            className="w-11 h-11 rounded-xl object-cover bg-tint flex-shrink-0"
           />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-white truncate">{displayTitle}</p>
-            <p className="text-xs text-gray-400 truncate">{song.artist}</p>
+            <p className="text-sm font-bold text-ink truncate">{displayTitle}</p>
+            <p className="text-xs text-ink-muted truncate">{song.artist}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close options"
-            className="p-2 rounded-full text-gray-400 hover:text-white"
+            className="p-2 rounded-full text-ink-muted hover:text-ink"
           >
             <MdClose size={20} />
           </button>
@@ -221,7 +224,7 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             <button
               type="button"
               onClick={() => setShowPlaylistPicker(false)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-400 hover:text-white rounded-xl hover:bg-white/5 cursor-pointer"
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-ink-muted hover:text-ink rounded-xl hover:bg-tint cursor-pointer"
             >
               ← Back to actions
             </button>
@@ -234,14 +237,14 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
                     addToPlaylist(pl.id, song);
                     onClose();
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 text-sm text-left rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2.5 text-sm text-left rounded-xl hover:bg-tint-hover transition-colors cursor-pointer"
                 >
                   <span className="truncate">{pl.name}</span>
-                  <span className="text-xs text-gray-400 ml-2">{pl.songs?.length || 0}</span>
+                  <span className="text-xs text-ink-muted ml-2">{pl.songs?.length || 0}</span>
                 </button>
               ))
             ) : (
-              <div className="px-3 py-2 text-xs text-gray-400">No playlists yet</div>
+              <div className="px-3 py-2 text-xs text-ink-muted">No playlists yet</div>
             )}
             <button
               type="button"
@@ -261,7 +264,7 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             <button
               type="button"
               onClick={handlePlayNext}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
             >
               <MdPlaylistPlay size={20} className="text-primary flex-shrink-0" />
               <span>Play Next</span>
@@ -270,21 +273,21 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             <button
               type="button"
               onClick={handleAddToQueue}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
             >
-              <MdQueueMusic size={19} className="text-gray-300 flex-shrink-0" />
+              <MdQueueMusic size={19} className="text-ink-muted flex-shrink-0" />
               <span>Add to Queue</span>
             </button>
 
             <button
               type="button"
               onClick={handleFavorite}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
             >
               {isFav ? (
                 <MdFavorite size={19} className="text-red-500 flex-shrink-0" />
               ) : (
-                <MdFavoriteBorder size={19} className="text-gray-300 flex-shrink-0" />
+                <MdFavoriteBorder size={19} className="text-ink-muted flex-shrink-0" />
               )}
               <span>{isFav ? "Remove from Favorites" : "Add to Favorites"}</span>
             </button>
@@ -292,12 +295,12 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             <button
               type="button"
               onClick={handleDownload}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
             >
               {downloadStatus === "downloaded" ? (
                 <MdOfflinePin size={19} className="text-primary flex-shrink-0" />
               ) : (
-                <MdDownloadForOffline size={19} className="text-gray-300 flex-shrink-0" />
+                <MdDownloadForOffline size={19} className="text-ink-muted flex-shrink-0" />
               )}
               <span>
                 {downloadStatus === "downloaded"
@@ -311,9 +314,9 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             <button
               type="button"
               onClick={handleSaveToDevice}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
             >
-              <MdSaveAlt size={19} className="text-gray-300 flex-shrink-0" />
+              <MdSaveAlt size={19} className="text-ink-muted flex-shrink-0" />
               <span>Save File to Device</span>
             </button>
 
@@ -323,24 +326,24 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
                 e.stopPropagation();
                 setShowPlaylistPicker(true);
               }}
-              className="w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
             >
               <span className="flex items-center gap-3">
-                <MdPlaylistAdd size={19} className="text-gray-300 flex-shrink-0" />
+                <MdPlaylistAdd size={19} className="text-ink-muted flex-shrink-0" />
                 <span>Add to Playlist</span>
               </span>
-              <MdChevronRight size={18} className="text-gray-500" />
+              <MdChevronRight size={18} className="text-ink-subtle" />
             </button>
 
-            <div className="my-1 border-t border-white/10" />
+            <div className="my-1 border-t border-line" />
 
             {song.artist && song.artist !== "Unknown Artist" && (
               <button
                 type="button"
                 onClick={handleGoToArtist}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
               >
-                <MdPerson size={19} className="text-gray-300 flex-shrink-0" />
+                <MdPerson size={19} className="text-ink-muted flex-shrink-0" />
                 <span className="truncate">Go to Artist</span>
               </button>
             )}
@@ -349,9 +352,9 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
               <button
                 type="button"
                 onClick={handleGoToAlbum}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-white/10 transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
               >
-                <MdAlbum size={19} className="text-gray-300 flex-shrink-0" />
+                <MdAlbum size={19} className="text-ink-muted flex-shrink-0" />
                 <span className="truncate">Go to Album</span>
               </button>
             )}

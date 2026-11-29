@@ -5,7 +5,7 @@ import { PlayerContext } from "../context/PlayerContext";
 import { normalizeSong } from "../utils/songUtils";
 import SongContextMenu from "../components/SongContextMenu";
 import { FaSearch, FaSpinner, FaPlay } from "react-icons/fa";
-import { MdMoreVert } from "react-icons/md";
+import { MdMoreVert, MdMusicNote } from "react-icons/md";
 
 // --- Helper Components for Displaying Search Results ---
 
@@ -19,11 +19,11 @@ const ResultCard = React.memo(({ item, type, onCardClick, onQuickPlay }) => {
 
   return (
     <div
-      className="relative group bg-[#111] hover:bg-[#1c1c1c] transition duration-300 rounded-xl overflow-hidden p-3 cursor-pointer w-full max-w-[170px] hover:-translate-y-1 flex flex-col items-center text-center border border-white/5"
+      className="relative group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer w-full max-w-[190px] hover:-translate-y-1 flex flex-col items-center text-center shadow-sm hover:shadow-xl"
       onClick={() => onCardClick(item, type)}
     >
       <div className="relative w-full aspect-square mb-3">
-        <div className={`w-full h-full overflow-hidden ${isArtist ? "rounded-full" : "rounded-lg"} bg-white/5`}>
+        <div className={`w-full h-full overflow-hidden ${isArtist ? "rounded-full" : "rounded-xl"} bg-tint`}>
           <img
             src={imageUrl}
             alt={item.title || item.name || "Result"}
@@ -38,15 +38,15 @@ const ResultCard = React.memo(({ item, type, onCardClick, onQuickPlay }) => {
             onQuickPlay(item, type);
           }}
           aria-label={`Play ${item.title || item.name}`}
-          className={`absolute ${isArtist ? "bottom-1 right-1" : "bottom-2 right-2"} z-10 w-10 h-10 flex items-center justify-center bg-primary rounded-full text-black opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all shadow-xl ring-2 ring-[#111] hover:scale-105 cursor-pointer`}
+          className={`absolute ${isArtist ? "bottom-1 right-1" : "bottom-2 right-2"} z-10 w-10 h-10 flex items-center justify-center bg-primary rounded-full text-on-primary opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all shadow-lg hover:scale-105 cursor-pointer`}
         >
           <FaPlay className="h-3.5 w-3.5 ml-0.5" />
         </button>
       </div>
-      <h3 className="font-bold text-sm text-white truncate w-full px-1">
+      <h3 className="font-display font-bold text-sm text-ink truncate w-full px-1 group-hover:text-primary transition-colors">
         {item.title || item.name}
       </h3>
-      <p className="text-xs text-gray-400 truncate w-full px-1 capitalize mt-0.5">
+      <p className="text-xs text-ink-muted truncate w-full px-1 capitalize mt-0.5">
         {item.description || item.artist || item.primaryArtists || type}
       </p>
     </div>
@@ -63,14 +63,14 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
   return (
     <div
       onClick={() => onCardClick(songData, "song")}
-      className="relative w-full group bg-[#111] hover:bg-[#1c1c1c] transition duration-300 rounded-xl overflow-hidden p-3 cursor-pointer max-w-[170px] hover:-translate-y-1 border border-white/5"
+      className="relative w-full group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer max-w-[190px] hover:-translate-y-1 shadow-sm hover:shadow-xl"
     >
       {/* Album Art */}
-      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-white/5">
+      <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-tint">
         <img
           src={imageUrl}
           alt={norm?.title || "Song"}
-          className="object-cover w-full h-full"
+          className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
         />
 
@@ -82,25 +82,21 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
             onOpenMenu(norm, e.currentTarget.getBoundingClientRect());
           }}
           aria-label={`Options for ${norm?.title}`}
-          className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/65 text-white opacity-0 group-hover:opacity-100 hover:bg-black/90 transition-all cursor-pointer"
+          className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/65 text-white opacity-0 group-hover:opacity-100 hover:bg-black/90 transition-opacity cursor-pointer"
         >
           <MdMoreVert size={17} />
         </button>
 
-        {/* Play Overlay */}
-        <div
-          className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition duration-300"
-        >
-          <div className="bg-primary p-3 rounded-full text-black shadow-lg">
-            <FaPlay className="h-4 w-4 ml-0.5" />
-          </div>
+        {/* Floating Corner Play CTA */}
+        <div className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:scale-110">
+          <FaPlay className="h-3.5 w-3.5 ml-0.5" />
         </div>
       </div>
 
       {/* Title & Artist */}
-      <div className="mt-3 text-white text-center">
-        <h3 className="font-bold text-sm truncate">{cleanTitle(norm?.title)}</h3>
-        <p className="text-xs text-gray-400 truncate mt-0.5">{norm?.artist || "Unknown Artist"}</p>
+      <div className="mt-3 text-ink text-left">
+        <h3 className="font-display font-bold text-sm truncate group-hover:text-primary transition-colors">{cleanTitle(norm?.title)}</h3>
+        <p className="text-xs text-ink-muted truncate mt-0.5">{norm?.artist || "Unknown Artist"}</p>
       </div>
     </div>
   );
@@ -253,8 +249,8 @@ const Explore = () => {
     if (activeFilter !== "All" && activeFilter !== title) return null;
 
     return (
-      <section className="mb-8">
-        <h2 className="text-white text-2xl font-bold mb-4">{title}</h2>
+      <section className="mb-8 content-auto">
+        <h2 className="text-ink text-xl sm:text-2xl font-display font-bold mb-4">{title}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {items.map((item) => (
             <CardComponent
@@ -273,20 +269,20 @@ const Explore = () => {
   };
 
   const genres = [
-    { name: "Pop", color: "bg-pink-500" },
-    { name: "Rock", color: "bg-red-500" },
-    { name: "Hip Hop", color: "bg-orange-500" },
-    { name: "Electronic", color: "bg-teal-500" },
-    { name: "Indie", color: "bg-purple-500" },
-    { name: "R&B", color: "bg-blue-500" },
-    { name: "Classical", color: "bg-yellow-600" },
-    { name: "Jazz", color: "bg-indigo-500" },
+    { name: "Pop", gradient: "linear-gradient(135deg, #EC4899 0%, #BE185D 100%)" },
+    { name: "Rock", gradient: "linear-gradient(135deg, #EF4444 0%, #991B1B 100%)" },
+    { name: "Hip Hop", gradient: "linear-gradient(135deg, #F59E0B 0%, #B45309 100%)" },
+    { name: "Electronic", gradient: "linear-gradient(135deg, #06B6D4 0%, #0E7490 100%)" },
+    { name: "Indie", gradient: "linear-gradient(135deg, #10B981 0%, #047857 100%)" },
+    { name: "R&B", gradient: "linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)" },
+    { name: "Classical", gradient: "linear-gradient(135deg, #D97706 0%, #78350F 100%)" },
+    { name: "Jazz", gradient: "linear-gradient(135deg, #8B5CF6 0%, #5B21B6 100%)" },
   ];
 
   return (
-    <div className="p-4 md:p-8 bg-black min-h-screen text-white pb-24 md:pb-8 mb-20">
+    <div className="p-4 md:p-8 bg-background min-h-full text-ink pb-44 md:pb-28 max-w-[1600px] mx-auto w-full">
       {/* Search Bar */}
-      <div className="sticky top-0 z-10 bg-black/80 backdrop-blur-md py-4 -mx-4 px-4 md:-mx-8 md:px-8 mb-2">
+      <div className="py-2 mb-6">
         <div className="relative max-w-2xl mx-auto">
           <input
             type="text"
@@ -294,22 +290,23 @@ const Explore = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit()}
-            className="w-full p-3 pl-10 rounded-full bg-[#1c1c1c] text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all"
+            autoFocus
+            className="w-full p-3 pl-10 rounded-full rb-card text-ink placeholder-ink-subtle focus:outline-none focus:ring-2 focus:ring-primary transition-all"
           />
-          <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
         </div>
 
         {/* Filters */}
         {searchQuery.trim() && (
-          <div className="flex justify-center gap-2 mt-4 overflow-x-auto pb-2 no-scrollbar">
+          <div className="flex justify-center gap-2 mt-3 overflow-x-auto pb-1 no-scrollbar">
             {["All", "Songs", "Albums", "Artists", "Playlists"].map((filter) => (
               <button
                 key={filter}
                 onClick={() => setActiveFilter(filter)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap border cursor-pointer ${
                   activeFilter === filter
-                    ? "bg-white text-black"
-                    : "bg-[#1c1c1c] text-white hover:bg-[#2a2a2a]"
+                    ? "bg-ink text-background border-ink"
+                    : "rb-card text-ink-muted hover:text-ink hover:bg-tint-hover"
                 }`}
               >
                 {filter}
@@ -322,12 +319,12 @@ const Explore = () => {
       {/* Loading and Error States */}
       {loading && (
         <div className="flex justify-center items-center h-40">
-          <FaSpinner className="animate-spin text-green-500 text-4xl" />
-          <p className="ml-3 text-lg">Searching...</p>
+          <FaSpinner className="animate-spin text-primary text-3xl" />
+          <p className="ml-3 text-base text-ink-muted">Searching...</p>
         </div>
       )}
       {error && (
-        <div className="text-red-500 text-center text-lg mt-4">{error}</div>
+        <div className="text-red-500 text-center text-sm mt-4">{error}</div>
       )}
 
       {/* Search History & Genres (When no query) */}
@@ -337,22 +334,22 @@ const Explore = () => {
           {searchHistory.length > 0 && (
             <section className="mb-10">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-white text-xl font-bold">Recent Searches</h2>
+                <h2 className="text-ink text-xl font-bold">Recent Searches</h2>
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 {searchHistory.map((query, index) => (
                   <div
                     key={index}
-                    className="group flex items-center gap-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] px-4 py-2 rounded-full cursor-pointer transition-colors"
+                    className="group flex items-center gap-2 rb-card hover:bg-tint-hover px-4 py-2 rounded-full cursor-pointer transition-colors"
                     onClick={() => handleHistoryClick(query)}
                   >
-                    <span className="text-sm text-gray-200">{query}</span>
+                    <span className="text-sm text-ink">{query}</span>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         removeFromSearchHistory(query);
                       }}
-                      className="text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="text-ink-subtle hover:text-ink opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer"
                     >
                       &times;
                     </button>
@@ -364,18 +361,25 @@ const Explore = () => {
 
           {/* Browse All / Genres */}
           <section>
-            <h2 className="text-white text-2xl font-bold mb-6">Browse All</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            <h2 className="text-ink text-xl sm:text-2xl font-display font-bold mb-5">Browse All</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-4">
               {genres.map((genre) => (
-                <div
+                <button
+                  type="button"
                   key={genre.name}
-                  className={`${genre.color} h-32 rounded-xl p-4 relative overflow-hidden cursor-pointer hover:scale-105 transition-transform`}
+                  style={{ background: genre.gradient }}
+                  className="h-28 sm:h-32 rounded-2xl p-4 relative overflow-hidden cursor-pointer hover:scale-[1.02] transition-transform shadow-sm border border-white/15 text-left flex flex-col justify-between group"
                   onClick={() => setSearchQuery(genre.name)}
                 >
-                  <h3 className="text-white text-xl font-bold">{genre.name}</h3>
-                  {/* Decorative circle */}
-                  <div className="absolute -bottom-4 -right-4 w-24 h-24 bg-white/20 rounded-full transform rotate-12" />
-                </div>
+                  <h3 className="text-white text-lg sm:text-xl font-bold drop-shadow-sm relative z-10">
+                    {genre.name}
+                  </h3>
+                  <MdMusicNote
+                    size={64}
+                    aria-hidden="true"
+                    className="absolute -bottom-2 -right-2 text-white/15 rotate-12 group-hover:scale-110 transition-transform duration-300 pointer-events-none"
+                  />
+                </button>
               ))}
             </div>
           </section>
@@ -385,9 +389,9 @@ const Explore = () => {
       {/* No Results */}
       {!loading && !error && searchQuery.trim() &&
         Object.values(searchResults).every(arr => arr.length === 0) && (
-          <div className="text-center text-gray-400 mt-12">
-            <p className="text-xl">No results found for "{searchQuery}"</p>
-            <p className="text-sm mt-2">Please make sure your words are spelled correctly or use less or different keywords.</p>
+          <div className="text-center text-ink-muted mt-12">
+            <p className="text-lg font-semibold text-ink">No results found for &ldquo;{searchQuery}&rdquo;</p>
+            <p className="text-sm mt-2">Check your spelling or try different keywords.</p>
           </div>
         )}
 

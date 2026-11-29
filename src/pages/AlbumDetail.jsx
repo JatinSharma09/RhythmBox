@@ -6,8 +6,9 @@ import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
 import { normalizeSong, extractImageUrl, extractArtistName, extractArtistId } from "../utils/songUtils";
 import SongContextMenu from "../components/SongContextMenu";
+import MediaHeroHeader from "../components/MediaHeroHeader";
+import LivingEqualizer from "../components/LivingEqualizer";
 import {
-  MdArrowBack,
   MdPlayArrow,
   MdShuffle,
   MdQueueMusic,
@@ -39,7 +40,8 @@ const AlbumDetail = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { playSong, setQueue, addMultipleToQueue, cleanTitle } = useContext(PlayerContext);
+  const { playSong, setQueue, addMultipleToQueue, cleanTitle, currentSong, isPlaying } =
+    useContext(PlayerContext);
 
   const [album, setAlbum] = useState(location.state?.album || null);
   const [loading, setLoading] = useState(true);
@@ -150,20 +152,20 @@ const AlbumDetail = () => {
 
   if (loading && !album) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-white p-6">
+      <div className="flex flex-col items-center justify-center h-full text-ink p-6">
         <FaSpinner className="animate-spin text-primary text-4xl mb-4" />
-        <p className="text-gray-400 text-sm">Loading album...</p>
+        <p className="text-ink-muted text-sm">Loading album...</p>
       </div>
     );
   }
 
   if (error && !album) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-white p-6 text-center">
-        <p className="text-gray-400 mb-4">{error}</p>
+      <div className="flex flex-col items-center justify-center h-full text-ink p-6 text-center">
+        <p className="text-ink-muted mb-4">{error}</p>
         <button
           onClick={() => navigate(-1)}
-          className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-sm font-medium text-white cursor-pointer"
+          className="px-4 py-2 rounded-full bg-tint hover:bg-tint-hover border border-line text-sm font-medium text-ink cursor-pointer"
         >
           Go back
         </button>
@@ -174,63 +176,31 @@ const AlbumDetail = () => {
   const totalRuntime = formatTotalDuration(songs);
 
   return (
-    <div className="min-h-full bg-background relative overflow-x-hidden pb-36 md:pb-28">
-      {/* Blurred Ambient Artwork Backdrop */}
-      <div
-        className="absolute inset-x-0 top-0 h-80 md:h-96 blur-3xl opacity-35 pointer-events-none"
-        style={{
-          backgroundImage: `url(${albumImage})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      />
-      <div className="absolute inset-x-0 top-0 h-80 md:h-96 bg-gradient-to-b from-black/40 via-background/80 to-background pointer-events-none" />
-
-      <div className="relative z-10 max-w-6xl mx-auto px-4 md:px-8 pt-4 space-y-8">
-        {/* Back Button */}
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold text-white backdrop-blur-md transition-colors cursor-pointer"
-        >
-          <MdArrowBack size={16} />
-          Back
-        </button>
-
-        {/* Album Hero Section */}
-        <div className="flex flex-col md:flex-row items-center md:items-end gap-6 text-center md:text-left">
-          <img
-            src={albumImage}
-            alt={album?.name || album?.title || "Album"}
-            className="w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-2xl object-cover shadow-2xl border border-white/15 bg-white/5 flex-shrink-0"
-          />
-
-          <div className="flex-1 min-w-0 space-y-3">
-            <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-gray-300 text-xs font-semibold uppercase tracking-wider">
-              {album?.type || "Album"}
-            </span>
-
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-display font-bold text-white tracking-tight line-clamp-2">
-              {cleanTitle(album?.name || album?.title || "Album")}
-            </h1>
-
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 text-xs md:text-sm text-gray-300">
+    <div className="min-h-full bg-background relative overflow-x-hidden pb-44 md:pb-28">
+      <div className="max-w-6xl mx-auto px-4 md:px-8 pt-2 space-y-8">
+        <MediaHeroHeader
+          image={albumImage}
+          alt={album?.name || album?.title || "Album"}
+          eyebrow={album?.type || "Album"}
+          title={cleanTitle(album?.name || album?.title || "Album")}
+          meta={
+            <>
               <button
                 type="button"
                 onClick={handleArtistClick}
-                className="font-semibold text-white hover:text-primary hover:underline transition-colors cursor-pointer"
+                className="font-semibold text-ink hover:text-primary hover:underline transition-colors cursor-pointer"
               >
                 {artistName}
               </button>
               {album?.year && (
                 <>
-                  <span className="text-gray-600">•</span>
+                  <span className="text-ink-subtle">•</span>
                   <span>{album.year}</span>
                 </>
               )}
               {songs.length > 0 && (
                 <>
-                  <span className="text-gray-600">•</span>
+                  <span className="text-ink-subtle">•</span>
                   <span>
                     {songs.length} song{songs.length === 1 ? "" : "s"}
                   </span>
@@ -238,32 +208,32 @@ const AlbumDetail = () => {
               )}
               {totalRuntime && (
                 <>
-                  <span className="text-gray-600">•</span>
+                  <span className="text-ink-subtle">•</span>
                   <span>{totalRuntime}</span>
                 </>
               )}
-            </div>
-
-            {/* Action Buttons */}
-            {songs.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-2">
+            </>
+          }
+          actions={
+            songs.length > 0 && (
+              <>
                 <button
                   onClick={handlePlayAll}
-                  className="flex items-center gap-2 bg-primary hover:bg-green-400 text-black px-6 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-all cursor-pointer"
+                  className="flex items-center gap-2 bg-primary hover:opacity-90 text-on-primary px-6 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-transform hover:scale-105 cursor-pointer"
                 >
                   <MdPlayArrow size={22} />
                   Play Album
                 </button>
                 <button
                   onClick={handleShuffleAll}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
+                  className="flex items-center gap-2 bg-tint hover:bg-tint-hover border border-line text-ink px-5 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <MdShuffle size={18} />
                   Shuffle
                 </button>
                 <button
                   onClick={handleQueueAlbum}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
+                  className="flex items-center gap-2 bg-tint hover:bg-tint-hover border border-line text-ink px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <MdQueueMusic size={18} />
                   Add to Queue
@@ -271,29 +241,31 @@ const AlbumDetail = () => {
                 <button
                   onClick={handleDownloadAlbum}
                   disabled={isDownloadingAll}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-2 bg-tint hover:bg-tint-hover border border-line text-ink px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <MdDownloadForOffline size={18} className="text-primary" />
                   {isDownloadingAll ? "Downloading..." : "Download Album"}
                 </button>
-              </div>
-            )}
-          </div>
-        </div>
+              </>
+            )
+          }
+        />
 
         {/* Tracklist Section */}
-        <section className="space-y-3">
+        <section className="space-y-3 content-auto">
           {loading && songs.length === 0 ? (
-            <div className="flex items-center justify-center py-12 text-gray-400 gap-2">
+            <div className="flex items-center justify-center py-12 text-ink-muted gap-2">
               <FaSpinner className="animate-spin text-primary" />
               <span>Loading tracks...</span>
             </div>
           ) : songs.length > 0 ? (
-            <div className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-2xl divide-y divide-white/5 overflow-hidden">
+            <div className="rb-card rounded-2xl divide-y divide-line overflow-hidden">
               {songs.map((song, idx) => {
                 const isDone = downloadSnapshot.downloads?.some(
                   (d) => String(d.id) === String(song.id)
                 );
+                const isActive =
+                  currentSong?.id && String(currentSong.id) === String(song.id);
                 return (
                   <div
                     key={`${song.id}-${idx}`}
@@ -301,17 +273,27 @@ const AlbumDetail = () => {
                       setQueue(songs);
                       playSong(song, {}, idx);
                     }}
-                    className="grid grid-cols-[28px_1fr_auto] gap-3 items-center px-3 md:px-5 py-3 hover:bg-white/[0.05] transition-colors cursor-pointer group"
+                    className={`grid grid-cols-[28px_1fr_auto] gap-3 items-center px-3 md:px-5 py-3 transition-colors cursor-pointer group ${
+                      isActive ? "bg-primary/12" : "hover:bg-tint"
+                    }`}
                   >
-                    <span className="text-xs font-mono text-gray-500 group-hover:text-primary text-center">
-                      {idx + 1}
+                    <span className="text-xs font-mono text-ink-subtle group-hover:text-primary flex items-center justify-center">
+                      {isActive ? (
+                        <LivingEqualizer isPlaying={isPlaying} className="text-primary h-3 w-3" />
+                      ) : (
+                        idx + 1
+                      )}
                     </span>
 
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">
+                      <p
+                        className={`text-sm font-semibold truncate transition-colors ${
+                          isActive ? "text-primary" : "text-ink group-hover:text-primary"
+                        }`}
+                      >
                         {cleanTitle(song.title)}
                       </p>
-                      <p className="text-xs text-gray-400 truncate mt-0.5">
+                      <p className="text-xs text-ink-muted truncate mt-0.5">
                         {song.artist}
                       </p>
                     </div>
@@ -324,7 +306,7 @@ const AlbumDetail = () => {
                           title="Downloaded for offline playback"
                         />
                       )}
-                      <span className="text-xs text-gray-500 tabular-nums">
+                      <span className="text-xs text-ink-subtle tabular-nums">
                         {formatDuration(song.duration)}
                       </span>
                       <button
@@ -338,7 +320,7 @@ const AlbumDetail = () => {
                           });
                         }}
                         aria-label={`Options for ${cleanTitle(song.title)}`}
-                        className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-full text-ink-muted hover:text-ink hover:bg-tint-hover transition-colors cursor-pointer"
                       >
                         <MdMoreVert size={18} />
                       </button>
@@ -348,7 +330,7 @@ const AlbumDetail = () => {
               })}
             </div>
           ) : (
-            <div className="text-center py-12 text-gray-500 bg-surface/30 rounded-2xl border border-white/5">
+            <div className="text-center py-12 text-ink-muted rb-card rounded-2xl">
               No tracks available for this album.
             </div>
           )}
@@ -356,7 +338,7 @@ const AlbumDetail = () => {
 
         {/* Copyright / Label */}
         {album?.description && (
-          <p className="text-xs text-gray-500 leading-relaxed">{album.description}</p>
+          <p className="text-xs text-ink-subtle leading-relaxed">{album.description}</p>
         )}
       </div>
 

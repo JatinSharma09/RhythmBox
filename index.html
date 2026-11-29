@@ -25,9 +25,57 @@
     <!-- Google Fonts Preconnect and Non-blocking Stylesheet -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Outfit:wght@500;600;700;800&display=swap" />
+
+    <!-- Synchronous Pre-Paint Theme & Surface Loader (Zero FOUC) -->
+    <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem("rhythmbox_theme") || "obsidian";
+          var effective = savedTheme;
+          if (savedTheme === "system") {
+            effective = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "obsidian" : "light";
+          }
+          if (effective !== "obsidian" && effective !== "amoled" && effective !== "light") {
+            effective = "obsidian";
+          }
+          var surface = localStorage.getItem("rhythmbox_surface_style") === "liquid" ? "liquid" : "simple";
+          var intensity = localStorage.getItem("rhythmbox_glass_intensity") || "balanced";
+          var blurMap = { subtle: 8, balanced: 20, deep: 40 };
+          var blurPx = surface === "liquid" ? (blurMap[intensity] || 22) : 0;
+
+          var accent = localStorage.getItem("rhythmbox_accent_color") || "emerald";
+          var accents = {
+            emerald: ["#22C55E", "#16A34A", "#042F1A", "#FFFFFF"],
+            cobalt: ["#3B82F6", "#2563EB", "#FFFFFF", "#FFFFFF"],
+            violet: ["#8B5CF6", "#7C3AED", "#FFFFFF", "#FFFFFF"],
+            rose: ["#EC4899", "#DB2777", "#FFFFFF", "#FFFFFF"],
+            cyan: ["#06B6D4", "#0891B2", "#042F2E", "#FFFFFF"],
+            amber: ["#F59E0B", "#D97706", "#1F1200", "#FFFFFF"]
+          };
+          var aDef = accents[accent] || accents.emerald;
+          var primaryHex = effective === "light" ? aDef[1] : aDef[0];
+          var onPrimaryHex = effective === "light" ? aDef[3] : aDef[2];
+
+          var root = document.documentElement;
+          root.dataset.theme = effective;
+          root.dataset.surface = surface;
+          root.dataset.glass = intensity;
+          root.style.colorScheme = effective === "light" ? "light" : "dark";
+          root.style.setProperty("--rb-blur", blurPx + "px");
+          root.style.setProperty("--rb-primary", primaryHex);
+          root.style.setProperty("--rb-on-primary", onPrimaryHex);
+
+          var metaColors = { obsidian: "#0B0B0F", amoled: "#000000", light: "#FFFFFF" };
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) themeMeta.setAttribute("content", metaColors[effective]);
+          var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+          if (schemeMeta) schemeMeta.setAttribute("content", effective === "light" ? "light" : "dark");
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="text-white m-0 p-0 bg-background antialiased overscroll-none select-none">
+  <body class="text-ink m-0 p-0 bg-background antialiased overscroll-none select-none">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

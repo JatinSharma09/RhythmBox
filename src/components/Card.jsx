@@ -1,13 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaPlay } from "react-icons/fa";
+import { FaPlay, FaPause } from "react-icons/fa6";
 import { MdMoreVert } from "react-icons/md";
 import SongContextMenu from "./SongContextMenu";
+import LivingEqualizer from "./LivingEqualizer";
+import { usePlayerState } from "../context/PlayerContext";
 import { normalizeSong } from "../utils/songUtils";
 import api from "../services/apiClient";
 
 const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
   const navigate = useNavigate();
+  const { currentSong, isPlaying } = usePlayerState();
   const [menuState, setMenuState] = useState({ open: false, rect: null });
 
   const song = useMemo(() => {
@@ -16,6 +19,8 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
   }, [songData]);
 
   if (!song) return null;
+
+  const isActive = currentSong?.id && String(currentSong.id) === String(song.id);
 
   const handlePlay = () => {
     if (playSong) {
@@ -47,18 +52,19 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
   };
 
   const displayTitle = cleanTitle ? cleanTitle(song.title) : song.title;
-  const fallbackImg = "https://placehold.co/170x170/222222/FFFFFF?text=Music";
+  const fallbackImg = "https://placehold.co/200x200/18181D/FFFFFF?text=Music";
 
-  // Compact horizontal card for mobile
+  // Compact horizontal row card
   if (compact) {
     return (
       <>
         <div
-          className="flex items-center gap-3 p-2 rounded-xl bg-surface hover:bg-white/5 transition-colors cursor-pointer group"
+          className={`flex items-center gap-3 p-2 rounded-2xl rb-card transition-all cursor-pointer group ${
+            isActive ? "border-primary/45 bg-primary/10" : "hover:bg-tint-hover"
+          }`}
           onClick={handlePlay}
         >
-          {/* Small Thumbnail with explicit sizing and decoding */}
-          <div className="w-12 h-12 rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
+          <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tint flex-shrink-0">
             <img
               src={song.image || fallbackImg}
               alt={`${displayTitle} cover`}
@@ -68,27 +74,34 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
               decoding="async"
               className="w-full h-full object-cover"
             />
+            {isActive && (
+              <div className="absolute inset-0 bg-black/55 flex items-center justify-center text-primary">
+                <LivingEqualizer isPlaying={isPlaying} />
+              </div>
+            )}
           </div>
 
-          {/* Song Info */}
           <div className="flex-1 min-w-0">
-            <h3 className="font-medium text-white text-sm line-clamp-1 group-hover:text-primary transition-colors">
+            <h3
+              className={`font-semibold text-sm line-clamp-1 transition-colors ${
+                isActive ? "text-primary" : "text-ink group-hover:text-primary"
+              }`}
+            >
               {displayTitle}
             </h3>
             <button
               type="button"
               onClick={handleArtistClick}
-              className="text-xs text-gray-400 hover:text-white hover:underline truncate block max-w-full text-left"
+              className="text-xs text-ink-muted hover:text-ink hover:underline truncate block max-w-full text-left cursor-pointer"
             >
               {song.artist}
             </button>
           </div>
 
-          {/* Options Menu */}
           <button
             type="button"
             onClick={handleOpenMenu}
-            className="p-2 text-gray-400 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink transition-colors flex-shrink-0 cursor-pointer"
             aria-label={`Options for ${displayTitle}`}
           >
             <MdMoreVert size={20} />
@@ -105,57 +118,71 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
     );
   }
 
-  // Standard card for desktop/tablet
+  // Standard Card (Simple solid or Liquid Glass)
   return (
     <>
       <div
         onClick={handlePlay}
-        className="relative w-full group bg-surface hover:bg-white/5 border border-white/5 hover:border-white/10 transition-all duration-300 rounded-2xl overflow-hidden p-3 cursor-pointer max-w-[170px] hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50"
+        className={`relative w-full group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer hover:-translate-y-1 shadow-sm hover:shadow-xl ${
+          isActive ? "ring-1 ring-primary/50 border-primary/45" : ""
+        }`}
       >
-        {/* Album Art with explicit aspect ratio */}
-        <div className="relative w-full aspect-square rounded-xl overflow-hidden shadow-lg bg-white/5">
+        <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-tint">
           <img
             src={song.image || fallbackImg}
             alt={`${displayTitle} cover`}
-            width="170"
-            height="170"
+            width="200"
+            height="200"
             loading="lazy"
             decoding="async"
             className="object-cover w-full h-full transform group-hover:scale-105 transition-transform duration-300"
           />
 
-          {/* Three-dot Context Menu Trigger */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+
+          {isActive && (
+            <span className="absolute bottom-2.5 left-2.5 px-2 py-1 rounded-full bg-black/75 backdrop-blur-md text-primary flex items-center gap-1 text-[10px] font-bold">
+              <LivingEqualizer isPlaying={isPlaying} className="h-2.5 w-3" />
+            </span>
+          )}
+
           <button
             type="button"
             onClick={handleOpenMenu}
             aria-label={`Options for ${displayTitle}`}
-            className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100 hover:bg-black/85 transition-all cursor-pointer"
+            className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/65 text-white opacity-0 group-hover:opacity-100 hover:bg-black/85 transition-opacity cursor-pointer"
           >
-            <MdMoreVert size={18} />
+            <MdMoreVert size={17} />
           </button>
 
-          {/* Play Overlay */}
           <div
-            className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 backdrop-blur-[2px]"
+            aria-label={`Play ${displayTitle}`}
+            className={`absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 ${
+              isActive
+                ? "opacity-100 translate-y-0"
+                : "opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0"
+            }`}
           >
-            <div
-              aria-label={`Play ${displayTitle}`}
-              className="bg-primary p-3.5 rounded-full text-white shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300 hover:scale-110 hover:bg-green-400"
-            >
-              <FaPlay className="h-4 w-4 ml-0.5" />
-            </div>
+            {isActive && isPlaying ? (
+              <FaPause className="h-3.5 w-3.5" />
+            ) : (
+              <FaPlay className="h-3.5 w-3.5 ml-0.5" />
+            )}
           </div>
         </div>
 
-        {/* Title & Artist */}
         <div className="mt-3 text-left">
-          <h3 className="font-display font-semibold text-white text-sm line-clamp-1 group-hover:text-primary transition-colors">
+          <h3
+            className={`font-display font-semibold text-sm line-clamp-1 transition-colors ${
+              isActive ? "text-primary" : "text-ink group-hover:text-primary"
+            }`}
+          >
             {displayTitle}
           </h3>
           <button
             type="button"
             onClick={handleArtistClick}
-            className="text-xs text-gray-400 truncate mt-1 hover:text-white hover:underline transition-colors block max-w-full text-left"
+            className="text-xs text-ink-muted truncate mt-0.5 hover:text-ink hover:underline transition-colors block max-w-full text-left cursor-pointer"
           >
             {song.artist}
           </button>

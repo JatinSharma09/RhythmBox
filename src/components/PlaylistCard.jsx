@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { FaPlay } from "react-icons/fa";
+import { FaPlay } from "react-icons/fa6";
 
 const PlaylistCard = ({
   playlist,
@@ -28,7 +28,7 @@ const PlaylistCard = ({
     return cleanTitle ? cleanTitle(name) : name;
   };
 
-  const fallbackImg = "https://placehold.co/160x160/222222/FFFFFF?text=Playlist";
+  const fallbackImg = "https://placehold.co/220x220/18181D/FFFFFF?text=Playlist";
   const title = getCleanTitle(playlist?.name || "Playlist");
   const count = playlist?.songCount ?? playlist?.songs?.length ?? 0;
 
@@ -48,10 +48,10 @@ const PlaylistCard = ({
   if (compact) {
     return (
       <div
-        className="flex items-center gap-3 p-2 rounded-xl bg-surface hover:bg-white/5 transition-colors cursor-pointer group"
+        className="flex items-center gap-3 p-2 rounded-2xl rb-card hover:bg-tint-hover transition-colors cursor-pointer group"
         onClick={handlePlaylistClick}
       >
-        <div className="w-12 h-12 rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
+        <div className="w-12 h-12 rounded-xl overflow-hidden bg-tint flex-shrink-0">
           {collage ? (
             <div className="grid grid-cols-2 grid-rows-2 w-full h-full">
               {collage.map((src, i) => (
@@ -72,10 +72,10 @@ const PlaylistCard = ({
         </div>
 
         <div className="flex-1 min-w-0">
-          <h3 className="font-medium text-white text-sm truncate group-hover:text-primary transition-colors">
+          <h3 className="font-semibold text-ink text-sm truncate group-hover:text-primary transition-colors">
             {title}
           </h3>
-          <p className="text-xs text-gray-400 truncate">
+          <p className="text-xs text-ink-muted truncate">
             {playlist?.description ? playlist.description : `${count} songs`}
           </p>
         </div>
@@ -85,11 +85,10 @@ const PlaylistCard = ({
 
   return (
     <div
-      className="relative group bg-surface hover:bg-white/5 border border-white/5 hover:border-white/10 transition-all duration-300 rounded-xl overflow-hidden p-2.5 cursor-pointer hover:-translate-y-1 hover:shadow-xl hover:shadow-black/50 h-full flex flex-col"
+      className="relative group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer hover:-translate-y-1 shadow-sm hover:shadow-xl h-full flex flex-col"
       onClick={handlePlaylistClick}
     >
-      {/* Playlist Image or 2x2 Collage */}
-      <div className="relative w-full aspect-square rounded-lg overflow-hidden shadow-lg mb-2 bg-white/5 flex-shrink-0">
+      <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-tint flex-shrink-0">
         {collage ? (
           <div className="grid grid-cols-2 grid-rows-2 w-full h-full transform group-hover:scale-105 transition-transform duration-300">
             {collage.map((src, i) => (
@@ -100,39 +99,37 @@ const PlaylistCard = ({
           <img
             src={coverImg}
             alt={`${title} cover`}
-            width="160"
-            height="160"
+            width="220"
+            height="220"
             loading="lazy"
             decoding="async"
             className="object-cover w-full h-full transform group-hover:scale-105 transition-transform duration-300"
           />
         )}
 
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+
         {badge && (
-          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[10px] font-bold text-primary border border-primary/30">
+          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-[10px] font-bold text-primary border border-primary/40">
             {badge}
           </span>
         )}
 
-        {/* Play Overlay */}
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
-          <button
-            type="button"
-            onClick={handleQuickPlay}
-            aria-label={`Play ${title}`}
-            className="bg-primary p-3 rounded-full text-black shadow-lg transform translate-y-2 group-hover:translate-y-0 transition-transform hover:scale-110 cursor-pointer"
-          >
-            <FaPlay className="h-4 w-4 ml-0.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleQuickPlay}
+          aria-label={`Play ${title}`}
+          className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:scale-110 cursor-pointer"
+        >
+          <FaPlay className="h-3.5 w-3.5 ml-0.5" />
+        </button>
       </div>
 
-      {/* Playlist Info */}
       <div className="min-w-0 flex-1 flex flex-col justify-between">
-        <h3 className="font-semibold text-white text-sm truncate group-hover:text-primary transition-colors">
+        <h3 className="font-display font-semibold text-ink text-sm truncate group-hover:text-primary transition-colors">
           {title}
         </h3>
-        <p className="text-xs text-gray-400 mt-0.5 truncate">
+        <p className="text-xs text-ink-muted mt-0.5 line-clamp-1">
           {playlist?.description ? playlist.description : `${count} songs`}
         </p>
       </div>

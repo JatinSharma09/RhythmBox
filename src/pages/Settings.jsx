@@ -17,6 +17,7 @@ import {
   FiTrash2,
   FiRefreshCw,
   FiList,
+  FiChevronLeft,
   FiChevronRight,
 } from "react-icons/fi";
 import { settingsManager } from "../services/settingsManager";
@@ -25,6 +26,12 @@ import offlineDownloads from "../services/offlineDownloads";
 import { useToast } from "../context/ToastContext";
 import { AVAILABLE_PROVIDERS } from "../services/lyricsProviders";
 import { AUDIO_QUALITIES } from "../utils/songUtils";
+import {
+  THEME_OPTIONS,
+  SURFACE_STYLES,
+  GLASS_INTENSITIES,
+  ACCENT_OPTIONS,
+} from "../utils/theme";
 import { usePlayerDispatch } from "../context/PlayerContext";
 import EqualizerPanel from "../components/EqualizerPanel";
 
@@ -47,7 +54,8 @@ const Settings = () => {
     totalFormatted: "Calculating...",
   });
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [activeCategory, setActiveCategory] = useState("audio");
+  const [activeCategory, setActiveCategory] = useState("appearance");
+  const [mobileSubPage, setMobileSubPage] = useState(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   useEffect(() => {
@@ -101,6 +109,18 @@ const Settings = () => {
       message = value ? "Karaoke highlighting enabled" : "Karaoke highlighting disabled";
     } else if (key === "lyricsProvider") {
       message = `Lyrics provider set to ${value}`;
+    } else if (key === "theme") {
+      const t = THEME_OPTIONS.find((item) => item.id === value);
+      message = `Theme set to ${t ? t.label : value}`;
+    } else if (key === "surfaceStyle") {
+      const s = SURFACE_STYLES.find((item) => item.id === value);
+      message = `Surface set to ${s ? s.label : value}`;
+    } else if (key === "glassIntensity") {
+      const g = GLASS_INTENSITIES.find((item) => item.id === value);
+      message = `Glass blur set to ${g ? g.label : value}`;
+    } else if (key === "accentColor") {
+      const a = ACCENT_OPTIONS.find((item) => item.id === value);
+      message = `Accent set to ${a ? a.label : value}`;
     }
     addToast(message, "success");
   };
@@ -180,9 +200,15 @@ const Settings = () => {
 
   const categories = [
     {
+      id: "appearance",
+      label: "Appearance Studio",
+      description: "Simple vs Liquid Glass, themes & accents",
+      icon: FiType,
+    },
+    {
       id: "audio",
-      label: "Audio & Quality",
-      description: "Bitrates, volume & playback",
+      label: "Audio & Equalizer",
+      description: "Bitrates, 5-band EQ & normalization",
       icon: FiSliders,
     },
     {
@@ -191,12 +217,6 @@ const Settings = () => {
       description: "Auto-off countdown & fade",
       icon: FiMoon,
       badge: timerState.isActive ? timerState.formattedTime : null,
-    },
-    {
-      id: "lyrics",
-      label: "Lyrics & Display",
-      description: "Text scaling, providers & visuals",
-      icon: FiType,
     },
     {
       id: "data",
@@ -219,8 +239,84 @@ const Settings = () => {
     },
   ];
 
+  const openMobileCategory = (categoryId) => {
+    setActiveCategory(categoryId);
+    setMobileSubPage(categoryId);
+  };
+
+  const activeCatMeta = categories.find((c) => c.id === activeCategory) || categories[0];
+  const surfaceSummary = settings.surfaceStyle === "liquid" ? "Liquid Glass" : "Simple";
+  const themeSummary = THEME_OPTIONS.find((t) => t.id === settings.theme)?.label || "Midnight Dark";
+
+  const mobileGroups = [
+    {
+      title: "Personalization",
+      rows: [
+        {
+          id: "appearance",
+          label: "Appearance Studio",
+          subtitle: `${surfaceSummary} • ${themeSummary}`,
+          icon: FiType,
+          iconClass: "bg-primary/15 text-primary",
+          onClick: () => openMobileCategory("appearance"),
+        },
+      ],
+    },
+    {
+      title: "Playback & Sound",
+      rows: [
+        {
+          id: "audio",
+          label: "Audio & Equalizer",
+          subtitle: `${settings.audioQuality} • EQ ${settings.eqEnabled ? "On" : "Off"}`,
+          icon: FiSliders,
+          iconClass: "bg-blue-500/15 text-blue-400",
+          onClick: () => openMobileCategory("audio"),
+        },
+        {
+          id: "timer",
+          label: "Sleep Timer",
+          subtitle: timerState.isActive ? `Active • ${timerState.formattedTime}` : "Off",
+          icon: FiMoon,
+          iconClass: "bg-indigo-500/15 text-indigo-400",
+          badge: timerState.isActive ? timerState.formattedTime : null,
+          onClick: () => openMobileCategory("timer"),
+        },
+      ],
+    },
+    {
+      title: "Library & System",
+      rows: [
+        {
+          id: "downloads",
+          label: "Offline Downloads",
+          subtitle: `${downloadSnapshot.count} track${downloadSnapshot.count === 1 ? "" : "s"} • ${offlineDownloads.formatBytes(downloadSnapshot.totalBytes)}`,
+          icon: FiDownload,
+          iconClass: "bg-emerald-500/15 text-emerald-400",
+          onClick: () => navigate("/downloads"),
+        },
+        {
+          id: "data",
+          label: "Data & Storage",
+          subtitle: `Cached ${storageUsage.totalFormatted}`,
+          icon: FiHardDrive,
+          iconClass: "bg-cyan-500/15 text-cyan-400",
+          onClick: () => openMobileCategory("data"),
+        },
+        {
+          id: "about",
+          label: "About RhythmBox",
+          subtitle: `Version 2.0 • ${isOnline ? "Online" : "Offline"}`,
+          icon: FiInfo,
+          iconClass: "bg-violet-500/15 text-violet-400",
+          onClick: () => openMobileCategory("about"),
+        },
+      ],
+    },
+  ];
+
   return (
-    <div className="min-h-full pb-36 md:pb-28 px-4 md:px-8 py-6 max-w-6xl mx-auto space-y-6 select-none">
+    <div className="min-h-full pb-44 md:pb-28 px-4 md:px-8 py-5 md:py-6 max-w-6xl mx-auto space-y-5 md:space-y-6 select-none">
       {/* Hidden file input for import */}
       <input
         ref={fileInputRef}
@@ -230,42 +326,83 @@ const Settings = () => {
         onChange={handleFileChange}
       />
 
-      {/* Header */}
-      <div className="border-b border-white/5 pb-4">
-        <h1 className="text-2xl md:text-3xl font-display font-bold text-white tracking-tight">
+      {/* Top Settings Title (Desktop always; Mobile only on root Settings menu) */}
+      <div className={`${mobileSubPage ? "hidden md:block" : "block"} border-b border-line pb-4`}>
+        <h1 className="text-2xl md:text-3xl font-display font-bold text-ink tracking-tight">
           Settings
         </h1>
-        <p className="text-gray-400 text-xs md:text-sm mt-0.5">
-          Configure streaming quality, sleep timer, lyrics, and library data.
+        <p className="text-ink-muted text-xs md:text-sm mt-0.5">
+          Customize surface glass, color themes, accents, equalizer, sleep timer, and backups.
         </p>
-
-        {/* Mobile Horizontal Category Chips (< md) */}
-        <div className="flex md:hidden items-center gap-2 overflow-x-auto no-scrollbar pt-3">
-          {categories
-            .filter((c) => !c.desktopOnly)
-            .map((cat) => {
-              const isSelected = activeCategory === cat.id;
-              const Icon = cat.icon;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => setActiveCategory(cat.id)}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-primary text-black shadow-md shadow-primary/20"
-                      : "bg-surface/60 border border-white/5 text-gray-400 hover:text-white"
-                  }`}
-                >
-                  <Icon size={13} />
-                  <span>{cat.label}</span>
-                  {cat.badge && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                  )}
-                </button>
-              );
-            })}
-        </div>
       </div>
+
+      {/* Mobile Sub-Page Sticky Back Bar (< md when inside a section) */}
+      {mobileSubPage && (
+        <div className="md:hidden flex items-center gap-3 pb-3 border-b border-line">
+          <button
+            type="button"
+            onClick={() => setMobileSubPage(null)}
+            aria-label="Back to Settings"
+            className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink cursor-pointer"
+          >
+            <FiChevronLeft size={16} />
+            <span>Settings</span>
+          </button>
+          <h2 className="text-base font-display font-bold text-ink truncate">
+            {activeCatMeta.label}
+          </h2>
+        </div>
+      )}
+
+      {/* Mobile Native Grouped List Navigation (< md when at Settings root) */}
+      {!mobileSubPage && (
+        <div className="md:hidden space-y-5">
+          {mobileGroups.map((group) => (
+            <section key={group.title} className="space-y-2">
+              <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+                {group.title}
+              </h2>
+              <div className="rb-panel border rounded-2xl overflow-hidden divide-y divide-line">
+                {group.rows.map((row) => {
+                  const Icon = row.icon;
+                  return (
+                    <button
+                      key={row.id}
+                      type="button"
+                      onClick={row.onClick}
+                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-tint active:bg-tint-hover transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${row.iconClass}`}
+                        >
+                          <Icon size={17} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-ink truncate">
+                            {row.label}
+                          </div>
+                          <div className="text-xs text-ink-muted truncate mt-0.5">
+                            {row.subtitle}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {row.badge && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30">
+                            {row.badge}
+                          </span>
+                        )}
+                        <FiChevronRight size={17} className="text-ink-subtle" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
 
       {/* Master-Detail Split Pane Container */}
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
@@ -278,38 +415,35 @@ const Settings = () => {
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
-                className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all duration-200 cursor-pointer relative group ${
-                  isSelected
-                    ? "bg-primary/10 text-white border border-primary/30 shadow-md shadow-primary/5"
-                    : "hover:bg-white/[0.03] text-gray-400 hover:text-white border border-transparent"
-                }`}
+                className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all duration-200 cursor-pointer relative group ${isSelected
+                  ? "bg-primary/12 text-ink border border-primary/35 shadow-sm"
+                  : "hover:bg-tint text-ink-muted hover:text-ink border border-transparent"
+                  }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`p-2 rounded-xl transition-colors ${
-                      isSelected
-                        ? "bg-primary text-black"
-                        : "bg-white/5 text-gray-400 group-hover:text-white"
-                    }`}
+                    className={`p-2 rounded-xl transition-colors ${isSelected
+                      ? "bg-primary text-on-primary"
+                      : "bg-tint text-ink-muted group-hover:text-ink"
+                      }`}
                   >
                     <Icon size={16} />
                   </div>
                   <div className="min-w-0">
                     <div
-                      className={`text-sm font-semibold truncate ${
-                        isSelected ? "text-primary" : "text-white"
-                      }`}
+                      className={`text-sm font-semibold truncate ${isSelected ? "text-primary" : "text-ink"
+                        }`}
                     >
                       {cat.label}
                     </div>
-                    <div className="text-[11px] text-gray-400 truncate">
+                    <div className="text-[11px] text-ink-muted truncate">
                       {cat.description}
                     </div>
                   </div>
                 </div>
 
                 {cat.badge && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/20 text-primary border border-primary/30 animate-pulse">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30 animate-pulse">
                     {cat.badge}
                   </span>
                 )}
@@ -319,9 +453,361 @@ const Settings = () => {
         </aside>
 
         {/* Right Detail Content Pane */}
-        <main className="flex-1 min-w-0 w-full">
+        <main className={`${mobileSubPage ? "block" : "hidden md:block"} flex-1 min-w-0 w-full`}>
           <AnimatePresence mode="wait">
-            {/* 1. Audio & Streaming Quality */}
+            {/* 1. Appearance Studio (Surface Style, Themes, Accents & Lyrics) */}
+            {activeCategory === "appearance" && (
+              <m.div
+                key="appearance"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.18 }}
+                className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
+              >
+                <div className="flex items-center gap-3 border-b border-line pb-4">
+                  <div className="p-2.5 rounded-2xl bg-primary/12 text-primary">
+                    <FiType size={22} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg md:text-xl font-bold text-ink">
+                      Appearance Studio
+                    </h2>
+                    <p className="text-xs text-ink-muted">
+                      Switch between Simple Minimal and Liquid Glass, themes, accent colors, and lyrics display.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Interactive Style Preview Card */}
+                <div className="relative rounded-2xl overflow-hidden border border-line p-4 sm:p-6 bg-background/80">
+                  {/* Crisp high-contrast shapes behind the glass so blur strength is visibly clear */}
+                  {settings.surfaceStyle === "liquid" && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 pointer-events-none flex items-center justify-between px-4 sm:px-8 overflow-hidden"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="w-16 h-16 rounded-2xl rotate-12 opacity-90"
+                          style={{ background: "var(--rb-primary)" }}
+                        />
+                        <span className="w-10 h-20 rounded-full bg-blue-500/85 -rotate-12" />
+                        <span className="w-12 h-12 rounded-full bg-pink-500/85" />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-4 h-24 rounded-full bg-cyan-400/85 rotate-12" />
+                        <span className="w-14 h-14 rounded-2xl bg-violet-500/85 -rotate-6" />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rb-dock rounded-2xl p-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-xl bg-primary/20 border border-primary/35 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
+                        ♫
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-ink truncate">
+                          Live Surface Preview
+                        </div>
+                        <div className="text-xs text-ink-muted truncate">
+                          {settings.surfaceStyle === "liquid"
+                            ? `Liquid Glass (${GLASS_INTENSITIES.find((g) => g.id === settings.glassIntensity)?.label ||
+                            "Balanced"
+                            } • ${GLASS_INTENSITIES.find((g) => g.id === settings.glassIntensity)?.blurPx || 20
+                            }px)`
+                            : "Simple Minimal"}{" "}
+                          • {THEME_OPTIONS.find((t) => t.id === settings.theme)?.label || "Midnight Dark"}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-primary text-on-primary text-xs font-bold shadow-sm self-start sm:self-auto">
+                      Active Accent
+                    </span>
+                  </div>
+                </div>
+
+                {/* Surface Style Switcher */}
+                <div className="space-y-3">
+                  <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block">
+                    Surface Style
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {SURFACE_STYLES.map((styleOpt) => {
+                      const isSelected = settings.surfaceStyle === styleOpt.id;
+                      return (
+                        <button
+                          key={styleOpt.id}
+                          type="button"
+                          onClick={() => handleSettingChange("surfaceStyle", styleOpt.id)}
+                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${isSelected
+                            ? "bg-primary/10 border-primary/60 shadow-sm"
+                            : "rb-card hover:bg-tint"
+                            }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-sm text-ink">
+                              {styleOpt.label}
+                            </span>
+                            {isSelected && (
+                              <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center flex-shrink-0">
+                                <FiCheck size={12} strokeWidth={3} />
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-ink-muted mt-1 leading-snug">
+                            {styleOpt.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Glass Blur Intensity (shown when Liquid Glass is active) */}
+                  {settings.surfaceStyle === "liquid" && (
+                    <div className="pt-2 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-ink-muted uppercase tracking-wider">
+                          Liquid Glass Blur Strength
+                        </span>
+                        <span className="text-primary font-mono font-bold capitalize">
+                          {settings.glassIntensity}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {GLASS_INTENSITIES.map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleSettingChange("glassIntensity", g.id)}
+                            className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${settings.glassIntensity === g.id
+                              ? "bg-primary text-on-primary border-primary shadow-sm"
+                              : "rb-card text-ink-muted hover:text-ink"
+                              }`}
+                          >
+                            {g.label} ({g.blurPx}px)
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Color Theme Swatches */}
+                <div className="space-y-2.5 border-t border-line pt-5">
+                  <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block">
+                    Color Theme
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {THEME_OPTIONS.map((option) => {
+                      const isSelected = settings.theme === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => handleSettingChange("theme", option.id)}
+                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3.5 ${isSelected
+                            ? "bg-primary/10 border-primary/60 shadow-sm"
+                            : "rb-card hover:bg-tint"
+                            }`}
+                        >
+                          <span
+                            className="w-10 h-10 rounded-xl border border-line-strong flex-shrink-0 shadow-sm"
+                            style={{ background: option.swatchBg }}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-sm text-ink">
+                                {option.label}
+                              </span>
+                              {isSelected && (
+                                <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center flex-shrink-0">
+                                  <FiCheck size={12} strokeWidth={3} />
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-ink-muted mt-0.5 leading-snug">
+                              {option.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Accent Color Palette */}
+                <div className="space-y-2.5 border-t border-line pt-5">
+                  <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block">
+                    Accent Color & Album Sync
+                  </label>
+                  <div className="flex flex-wrap gap-2.5">
+                    {ACCENT_OPTIONS.map((acc) => {
+                      const isSelected = settings.accentColor === acc.id;
+                      return (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          onClick={() => handleSettingChange("accentColor", acc.id)}
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold transition-all cursor-pointer ${isSelected
+                            ? "border-ink bg-tint-hover text-ink shadow-sm"
+                            : "rb-card text-ink-muted hover:text-ink"
+                            }`}
+                        >
+                          <span
+                            className="w-4 h-4 rounded-full border border-white/25 flex-shrink-0"
+                            style={{ background: acc.hex }}
+                          />
+                          <span>{acc.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Lyrics & Fullscreen Backdrop Settings */}
+                <div className="space-y-5 border-t border-line pt-5">
+                  <div>
+                    <label
+                      htmlFor="preferred-lyrics-provider"
+                      className="block text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2"
+                    >
+                      Default Lyrics Provider
+                    </label>
+                    <select
+                      id="preferred-lyrics-provider"
+                      value={settings.lyricsProvider}
+                      onChange={(e) =>
+                        handleSettingChange("lyricsProvider", e.target.value)
+                      }
+                      className="w-full rb-card rounded-2xl px-4 py-3 text-sm text-ink focus:outline-none focus:border-primary/50 transition-colors cursor-pointer"
+                    >
+                      {AVAILABLE_PROVIDERS.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          className="bg-elevated text-ink"
+                        >
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Lyrics Text Size */}
+                  <div className="border-t border-line pt-4">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
+                        Lyrics Text Size
+                      </label>
+                      <span className="text-xs font-bold text-primary px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 tabular-nums">
+                        {Math.round((settings.lyricsScale || 1.0) * 100)}%
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {[
+                        { id: "compact", label: "Compact (85%)" },
+                        { id: "normal", label: "Normal (100%)" },
+                        { id: "large", label: "Large (125%)" },
+                        { id: "extra-large", label: "Extra Large (150%)" },
+                      ].map((s) => (
+                        <button
+                          key={s.id}
+                          onClick={() => handleSettingChange("lyricsFontSize", s.id)}
+                          className={`py-3 px-3 rounded-2xl text-xs font-semibold border transition-all cursor-pointer ${settings.lyricsFontSize === s.id
+                            ? "bg-primary/15 border-primary text-primary shadow-sm"
+                            : "rb-card text-ink-muted hover:text-ink"
+                            }`}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Progressive Karaoke Highlighting */}
+                  <div className="flex items-center justify-between py-4 border-t border-line">
+                    <div className="pr-4">
+                      <div className="text-sm font-semibold text-ink">
+                        Word-by-Word Karaoke Highlighting
+                      </div>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        Animates lyric lines with progressive syllable wipe transitions.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.karaokeHighlight}
+                      onClick={() =>
+                        handleSettingChange(
+                          "karaokeHighlight",
+                          !settings.karaokeHighlight
+                        )
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.karaokeHighlight ? "bg-primary" : "bg-tint-hover"
+                        }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.karaokeHighlight ? "translate-x-5" : "translate-x-0"
+                          }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Fullscreen Background Style */}
+                  <div className="border-t border-line pt-4">
+                    <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block mb-2.5">
+                      Fullscreen Player Background
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div
+                        onClick={() => handleSettingChange("bgVisualizer", "apple-music")}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${settings.bgVisualizer === "apple-music"
+                          ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
+                          : "rb-card text-ink-muted hover:text-ink"
+                          }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-sm text-ink">
+                            Apple Music Fluid Mesh
+                          </span>
+                          {settings.bgVisualizer === "apple-music" && (
+                            <FiCheck size={16} className="text-primary" />
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted mt-1">
+                          Dynamic multi-orb fluid gradient animated by album artwork.
+                        </p>
+                      </div>
+
+                      <div
+                        onClick={() => handleSettingChange("bgVisualizer", "minimal-dark")}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${settings.bgVisualizer === "minimal-dark"
+                          ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
+                          : "rb-card text-ink-muted hover:text-ink"
+                          }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-sm text-ink">
+                            Minimal Dark Glass
+                          </span>
+                          {settings.bgVisualizer === "minimal-dark" && (
+                            <FiCheck size={16} className="text-primary" />
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted mt-1">
+                          Subtle dark backdrop. Maximum battery saving and zero GPU overhead.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </m.div>
+            )}
+
+            {/* 2. Audio & Equalizer */}
             {activeCategory === "audio" && (
               <m.div
                 key="audio"
@@ -329,25 +815,25 @@ const Settings = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
-                className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
+                className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
-                <div className="flex items-center gap-3 border-b border-white/5 pb-4">
+                <div className="flex items-center gap-3 border-b border-line pb-4">
                   <div className="p-2.5 rounded-2xl bg-primary/10 text-primary">
                     <FiSliders size={22} />
                   </div>
                   <div>
-                    <h2 className="text-lg md:text-xl font-bold text-white">
+                    <h2 className="text-lg md:text-xl font-bold text-ink">
                       Audio & Streaming Quality
                     </h2>
-                    <p className="text-xs text-gray-400">
-                      Select CDN stream bitrate and audio processing settings.
+                    <p className="text-xs text-ink-muted">
+                      Select CDN stream bitrate and real-time audio processing settings.
                     </p>
                   </div>
                 </div>
 
                 {/* Bitrate Selector Cards */}
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
                     Streaming Fidelity
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -357,23 +843,22 @@ const Settings = () => {
                         <div
                           key={q.id}
                           onClick={() => handleSettingChange("audioQuality", q.id)}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer relative ${
-                            isSelected
-                              ? "bg-primary/10 border-primary/60 text-white shadow-lg shadow-primary/5"
-                              : "bg-white/[0.02] border-white/5 hover:border-white/10 hover:bg-white/[0.04] text-gray-400"
-                          }`}
+                          className={`p-4 rounded-2xl border transition-all cursor-pointer relative ${isSelected
+                            ? "bg-primary/10 border-primary/60 text-ink shadow-sm"
+                            : "rb-card text-ink-muted hover:text-ink"
+                            }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-sm text-white">
+                            <span className="font-semibold text-sm text-ink">
                               {q.label}
                             </span>
                             {isSelected && (
-                              <span className="w-5 h-5 rounded-full bg-primary text-black flex items-center justify-center">
+                              <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center">
                                 <FiCheck size={12} strokeWidth={3} />
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-gray-400 mt-1">{q.description}</p>
+                          <p className="text-xs text-ink-muted mt-1">{q.description}</p>
                         </div>
                       );
                     })}
@@ -381,23 +866,23 @@ const Settings = () => {
                 </div>
 
                 {/* 5-Band Web Audio Equalizer */}
-                <div className="space-y-2 border-t border-white/5 pt-5">
-                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <div className="space-y-2 border-t border-line pt-5">
+                  <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
                     Sound Equalizer
                   </label>
                   <EqualizerPanel />
                 </div>
 
                 {/* Secondary Toggles */}
-                <div className="divide-y divide-white/5 border-t border-white/5 pt-2">
+                <div className="divide-y divide-line border-t border-line pt-2">
                   {/* Volume Normalization */}
                   <div className="flex items-center justify-between py-4">
                     <div className="pr-4">
-                      <div className="text-sm font-semibold text-white flex items-center gap-2">
+                      <div className="text-sm font-semibold text-ink flex items-center gap-2">
                         <FiVolume2 size={16} className="text-primary" />
                         Volume Normalization
                       </div>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-xs text-ink-muted mt-0.5">
                         Equalizes perceived volume level across different albums and mixes.
                       </p>
                     </div>
@@ -411,14 +896,12 @@ const Settings = () => {
                           !settings.volumeNormalization
                         )
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        settings.volumeNormalization ? "bg-primary" : "bg-white/10"
-                      }`}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.volumeNormalization ? "bg-primary" : "bg-tint-hover"
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                          settings.volumeNormalization ? "translate-x-5" : "translate-x-0"
-                        }`}
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.volumeNormalization ? "translate-x-5" : "translate-x-0"
+                          }`}
                       />
                     </button>
                   </div>
@@ -426,11 +909,11 @@ const Settings = () => {
                   {/* Autoplay Recommended */}
                   <div className="flex items-center justify-between py-4">
                     <div className="pr-4">
-                      <div className="text-sm font-semibold text-white flex items-center gap-2">
+                      <div className="text-sm font-semibold text-ink flex items-center gap-2">
                         <FiRadio size={16} className="text-primary" />
                         Autoplay Similar Tracks
                       </div>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-xs text-ink-muted mt-0.5">
                         Keeps music streaming seamlessly when your current queue finishes.
                       </p>
                     </div>
@@ -439,14 +922,12 @@ const Settings = () => {
                       role="switch"
                       aria-checked={settings.autoplay}
                       onClick={() => handleSettingChange("autoplay", !settings.autoplay)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        settings.autoplay ? "bg-primary" : "bg-white/10"
-                      }`}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.autoplay ? "bg-primary" : "bg-tint-hover"
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                          settings.autoplay ? "translate-x-5" : "translate-x-0"
-                        }`}
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.autoplay ? "translate-x-5" : "translate-x-0"
+                          }`}
                       />
                     </button>
                   </div>
@@ -454,11 +935,11 @@ const Settings = () => {
                   {/* Queue Persistence */}
                   <div className="flex items-center justify-between py-4">
                     <div className="pr-4">
-                      <div className="text-sm font-semibold text-white flex items-center gap-2">
+                      <div className="text-sm font-semibold text-ink flex items-center gap-2">
                         <FiList size={16} className="text-primary" />
                         Remember Playback Queue
                       </div>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-xs text-ink-muted mt-0.5">
                         Automatically saves and restores your queue across browser reloads.
                       </p>
                     </div>
@@ -469,14 +950,12 @@ const Settings = () => {
                       onClick={() =>
                         handleSettingChange("queuePersistence", !settings.queuePersistence)
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        settings.queuePersistence ? "bg-primary" : "bg-white/10"
-                      }`}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.queuePersistence ? "bg-primary" : "bg-tint-hover"
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                          settings.queuePersistence ? "translate-x-5" : "translate-x-0"
-                        }`}
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.queuePersistence ? "translate-x-5" : "translate-x-0"
+                          }`}
                       />
                     </button>
                   </div>
@@ -484,7 +963,7 @@ const Settings = () => {
               </m.div>
             )}
 
-            {/* 2. Sleep Timer */}
+            {/* 3. Sleep Timer */}
             {activeCategory === "timer" && (
               <m.div
                 key="timer"
@@ -492,18 +971,18 @@ const Settings = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
-                className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
+                className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
-                <div className="flex items-center justify-between border-b border-white/5 pb-4">
+                <div className="flex items-center justify-between border-b border-line pb-4">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-400">
                       <FiMoon size={22} />
                     </div>
                     <div>
-                      <h2 className="text-lg md:text-xl font-bold text-white">
+                      <h2 className="text-lg md:text-xl font-bold text-ink">
                         Sleep Timer
                       </h2>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-ink-muted">
                         Automatically pauses playback with a gentle audio fade-out.
                       </p>
                     </div>
@@ -518,7 +997,7 @@ const Settings = () => {
                 </div>
 
                 {timerState.isActive ? (
-                  <div className="p-5 rounded-2xl bg-white/[0.03] border border-primary/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="p-5 rounded-2xl rb-card border-primary/35 flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
                       <FiClock
                         size={26}
@@ -526,28 +1005,27 @@ const Settings = () => {
                         style={{ animationDuration: "10s" }}
                       />
                       <div>
-                        <div className="text-sm font-bold text-white">
+                        <div className="text-sm font-bold text-ink">
                           {timerState.mode === "end-of-song"
                             ? "Stopping at end of current track"
                             : `Stopping in ${timerState.formattedTime}`}
                         </div>
-                        <p className="text-xs text-gray-400 mt-0.5">
+                        <p className="text-xs text-ink-muted mt-0.5">
                           Volume will smoothly fade down over 5s before stopping.
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={handleCancelTimer}
-                      className="px-5 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-semibold transition-colors cursor-pointer w-full sm:w-auto"
+                      className="px-5 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-semibold transition-colors cursor-pointer w-full sm:w-auto"
                     >
                       Cancel Timer
                     </button>
                   </div>
                 ) : (
                   <div className="space-y-5">
-                    {/* Presets Grid */}
                     <div className="space-y-2">
-                      <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                      <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
                         Quick Duration Presets
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -555,12 +1033,12 @@ const Settings = () => {
                           <button
                             key={mins}
                             onClick={() => handleStartTimer(mins)}
-                            className="p-3.5 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 hover:border-white/10 text-center transition-all cursor-pointer group"
+                            className="p-3.5 rounded-2xl rb-card hover:bg-tint text-center transition-all cursor-pointer group"
                           >
-                            <div className="text-base font-bold text-white group-hover:text-primary transition-colors">
+                            <div className="text-base font-bold text-ink group-hover:text-primary transition-colors">
                               {mins}m
                             </div>
-                            <div className="text-[11px] text-gray-400 mt-0.5">
+                            <div className="text-[11px] text-ink-muted mt-0.5">
                               {mins} Minutes
                             </div>
                           </button>
@@ -568,16 +1046,14 @@ const Settings = () => {
                       </div>
                     </div>
 
-                    {/* End of Track Mode */}
                     <button
                       onClick={handleStartEndOfSongTimer}
-                      className="w-full p-4 rounded-2xl bg-white/[0.02] hover:bg-primary/10 border border-white/5 hover:border-primary/30 flex items-center justify-center gap-2.5 text-sm font-semibold text-gray-300 hover:text-primary transition-all cursor-pointer"
+                      className="w-full p-4 rounded-2xl rb-card hover:bg-primary/10 hover:border-primary/35 flex items-center justify-center gap-2.5 text-sm font-semibold text-ink-muted hover:text-primary transition-all cursor-pointer"
                     >
                       <FiMoon size={16} />
                       Stop at End of Current Song
                     </button>
 
-                    {/* Custom Duration */}
                     <form
                       onSubmit={handleCustomTimerSubmit}
                       className="flex items-center gap-2 pt-1"
@@ -589,193 +1065,20 @@ const Settings = () => {
                         placeholder="Custom minutes (e.g. 25)"
                         value={customTimerMinutes}
                         onChange={(e) => setCustomTimerMinutes(e.target.value)}
-                        className="flex-1 bg-white/[0.03] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-primary/50 transition-colors"
+                        className="flex-1 rb-card rounded-2xl px-4 py-3 text-sm text-ink placeholder-ink-subtle focus:outline-none focus:border-primary/50 transition-colors"
                       />
                       <button
                         type="submit"
                         disabled={
                           !customTimerMinutes || parseInt(customTimerMinutes, 10) <= 0
                         }
-                        className="px-6 py-3 rounded-2xl bg-primary text-black font-semibold text-sm hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                        className="px-6 py-3 rounded-2xl bg-primary text-on-primary font-semibold text-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                       >
                         Set Timer
                       </button>
                     </form>
                   </div>
                 )}
-              </m.div>
-            )}
-
-            {/* 3. Lyrics & Visual Display */}
-            {activeCategory === "lyrics" && (
-              <m.div
-                key="lyrics"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
-                className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
-              >
-                <div className="flex items-center gap-3 border-b border-white/5 pb-4">
-                  <div className="p-2.5 rounded-2xl bg-cyan-500/10 text-cyan-400">
-                    <FiType size={22} />
-                  </div>
-                  <div>
-                    <h2 className="text-lg md:text-xl font-bold text-white">
-                      Lyrics & Visual Display
-                    </h2>
-                    <p className="text-xs text-gray-400">
-                      Configure typography scale, synced providers, and artwork styling.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-5">
-                  {/* Preferred Provider */}
-                  <div>
-                    <label
-                      htmlFor="preferred-lyrics-provider"
-                      className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2"
-                    >
-                      Default Lyrics Provider
-                    </label>
-                    <select
-                      id="preferred-lyrics-provider"
-                      value={settings.lyricsProvider}
-                      onChange={(e) =>
-                        handleSettingChange("lyricsProvider", e.target.value)
-                      }
-                      className="w-full bg-[#16161A] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-primary/50 transition-colors cursor-pointer"
-                    >
-                      {AVAILABLE_PROVIDERS.map((p) => (
-                        <option
-                          key={p.id}
-                          value={p.id}
-                          className="bg-[#1F1F22] text-white"
-                        >
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-xs text-gray-400 mt-1.5">
-                      Auto mode cascades through secondary providers if lyrics are missing.
-                    </p>
-                  </div>
-
-                  {/* Lyrics Text Size */}
-                  <div className="border-t border-white/5 pt-4">
-                    <div className="flex items-center justify-between mb-2.5">
-                      <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                        Lyrics Text Size
-                      </label>
-                      <span className="text-xs font-bold text-primary px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-                        {Math.round((settings.lyricsScale || 1.0) * 100)}%
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {[
-                        { id: "compact", label: "Compact (85%)" },
-                        { id: "normal", label: "Normal (100%)" },
-                        { id: "large", label: "Large (125%)" },
-                        { id: "extra-large", label: "Extra Large (150%)" },
-                      ].map((s) => (
-                        <button
-                          key={s.id}
-                          onClick={() => handleSettingChange("lyricsFontSize", s.id)}
-                          className={`py-3 px-3 rounded-2xl text-xs font-semibold border transition-all cursor-pointer ${
-                            settings.lyricsFontSize === s.id
-                              ? "bg-primary/20 border-primary text-primary shadow-sm shadow-primary/10"
-                              : "bg-white/[0.02] border-white/5 hover:bg-white/[0.05] text-gray-400"
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Progressive Karaoke Highlighting */}
-                  <div className="flex items-center justify-between py-4 border-t border-white/5">
-                    <div className="pr-4">
-                      <div className="text-sm font-semibold text-white">
-                        Word-by-Word Karaoke Highlighting
-                      </div>
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        Animates lyric lines with progressive syllable wipe transitions.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={settings.karaokeHighlight}
-                      onClick={() =>
-                        handleSettingChange(
-                          "karaokeHighlight",
-                          !settings.karaokeHighlight
-                        )
-                      }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        settings.karaokeHighlight ? "bg-primary" : "bg-white/10"
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                          settings.karaokeHighlight ? "translate-x-5" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Background Style */}
-                  <div className="border-t border-white/5 pt-4">
-                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2.5">
-                      Player Background Style
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div
-                        onClick={() => handleSettingChange("bgVisualizer", "apple-music")}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                          settings.bgVisualizer === "apple-music"
-                            ? "bg-primary/10 border-primary/50 text-white shadow-md shadow-primary/5"
-                            : "bg-white/[0.02] border-white/5 hover:bg-white/[0.04] text-gray-400"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-sm text-white">
-                            Apple Music Fluid Mesh
-                          </span>
-                          {settings.bgVisualizer === "apple-music" && (
-                            <FiCheck size={16} className="text-primary" />
-                          )}
-                        </div>
-                        <p className="text-xs text-gray-400 mt-1">
-                          Dynamic multi-orb fluid gradient animated by album artwork.
-                        </p>
-                      </div>
-
-                      <div
-                        onClick={() => handleSettingChange("bgVisualizer", "minimal-dark")}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                          settings.bgVisualizer === "minimal-dark"
-                            ? "bg-primary/10 border-primary/50 text-white shadow-md shadow-primary/5"
-                            : "bg-white/[0.02] border-white/5 hover:bg-white/[0.04] text-gray-400"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-sm text-white">
-                            Minimal Dark Glass
-                          </span>
-                          {settings.bgVisualizer === "minimal-dark" && (
-                            <FiCheck size={16} className="text-primary" />
-                          )}
-                        </div>
-                        <p className="text-xs text-gray-400 mt-1">
-                          Subtle dark backdrop. Maximum battery saving and zero GPU overhead.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </m.div>
             )}
 
@@ -787,39 +1090,38 @@ const Settings = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
-                className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
+                className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
-                <div className="flex items-center gap-3 border-b border-white/5 pb-4">
-                  <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-400">
+                <div className="flex items-center gap-3 border-b border-line pb-4">
+                  <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-500">
                     <FiHardDrive size={22} />
                   </div>
                   <div>
-                    <h2 className="text-lg md:text-xl font-bold text-white">
+                    <h2 className="text-lg md:text-xl font-bold text-ink">
                       Data Management & Storage
                     </h2>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-ink-muted">
                       Export and restore your personal music library and manage disk space.
                     </p>
                   </div>
                 </div>
 
-                {/* Storage Meter */}
-                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs text-gray-400">
+                <div className="p-4 rounded-2xl rb-card space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-ink-muted">
                     <span>
                       Local Data:{" "}
-                      <strong className="text-white">
+                      <strong className="text-ink">
                         {storageUsage.localStorageFormatted}
                       </strong>
                     </span>
                     <span>
                       Total Cached:{" "}
-                      <strong className="text-white">
+                      <strong className="text-ink">
                         {storageUsage.totalFormatted}
                       </strong>
                     </span>
                   </div>
-                  <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-tint-hover rounded-full overflow-hidden">
                     <div
                       className="h-full bg-primary rounded-full transition-all duration-300"
                       style={{ width: "24%" }}
@@ -827,29 +1129,27 @@ const Settings = () => {
                   </div>
                 </div>
 
-                {/* Offline Downloads Shortcut Card */}
                 <button
                   type="button"
                   onClick={() => navigate("/downloads")}
-                  className="w-full p-4 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 hover:border-primary/30 flex items-center justify-between transition-all cursor-pointer group"
+                  className="w-full p-4 rounded-2xl rb-card hover:bg-tint hover:border-primary/35 flex items-center justify-between transition-all cursor-pointer group"
                 >
                   <div className="text-left">
-                    <div className="text-sm font-semibold text-white group-hover:text-primary transition-colors">
+                    <div className="text-sm font-semibold text-ink group-hover:text-primary transition-colors">
                       Offline Downloads Manager
                     </div>
-                    <p className="text-xs text-gray-400 mt-0.5">
+                    <p className="text-xs text-ink-muted mt-0.5">
                       {downloadSnapshot.count} track{downloadSnapshot.count === 1 ? "" : "s"} saved •{" "}
                       {offlineDownloads.formatBytes(downloadSnapshot.totalBytes)}
                     </p>
                   </div>
-                  <FiChevronRight size={18} className="text-gray-400 group-hover:text-primary" />
+                  <FiChevronRight size={18} className="text-ink-muted group-hover:text-primary" />
                 </button>
 
-                {/* Backup Actions */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     onClick={handleExportBackup}
-                    className="p-4 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 hover:border-white/10 flex items-center justify-center gap-2 text-sm font-semibold text-white transition-all cursor-pointer"
+                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-all cursor-pointer"
                   >
                     <FiDownload size={16} className="text-primary" />
                     Export Backup (.json)
@@ -857,16 +1157,16 @@ const Settings = () => {
 
                   <button
                     onClick={handleImportClick}
-                    className="p-4 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 hover:border-white/10 flex items-center justify-center gap-2 text-sm font-semibold text-white transition-all cursor-pointer"
+                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-all cursor-pointer"
                   >
-                    <FiUpload size={16} className="text-cyan-400" />
+                    <FiUpload size={16} className="text-cyan-500" />
                     Restore Backup (.json)
                   </button>
 
                   <button
                     onClick={handleClearCache}
                     disabled={isClearingCache}
-                    className="p-4 rounded-2xl bg-white/[0.02] hover:bg-red-500/10 border border-white/5 hover:border-red-500/20 flex items-center justify-center gap-2 text-sm font-semibold text-gray-300 hover:text-red-400 transition-all cursor-pointer disabled:opacity-50"
+                    className="p-4 rounded-2xl rb-card hover:bg-red-500/10 hover:border-red-500/25 flex items-center justify-center gap-2 text-sm font-semibold text-ink-muted hover:text-red-500 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <FiTrash2 size={16} />
                     {isClearingCache ? "Clearing..." : "Clear Cache"}
@@ -883,18 +1183,18 @@ const Settings = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
-                className="hidden md:block bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
+                className="hidden md:block rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
-                <div className="flex items-center justify-between gap-3 border-b border-white/5 pb-4">
+                <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-400">
+                    <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-500">
                       <FiCommand size={22} />
                     </div>
                     <div>
-                      <h2 className="text-lg md:text-xl font-bold text-white">
+                      <h2 className="text-lg md:text-xl font-bold text-ink">
                         Keyboard Shortcuts
                       </h2>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-ink-muted">
                         High-efficiency desktop hotkeys for instant playback control.
                       </p>
                     </div>
@@ -902,7 +1202,7 @@ const Settings = () => {
                   <button
                     type="button"
                     onClick={() => setIsShortcutsOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+                    className="px-3.5 py-2 rounded-xl bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
                   >
                     Open Overlay (?)
                   </button>
@@ -916,15 +1216,16 @@ const Settings = () => {
                     { key: "Arrow Up / Down", desc: "Volume up / down 10%" },
                     { key: "M", desc: "Mute / Unmute" },
                     { key: "F", desc: "Toggle Fullscreen player" },
+                    { key: "Ctrl+K / /", desc: "Open Quick Search Palette" },
                     { key: "Esc", desc: "Close overlay / Exit fullscreen" },
                     { key: "?", desc: "Toggle Keyboard Shortcuts modal" },
                   ].map((sc) => (
                     <div
                       key={sc.key}
-                      className="flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.02] border border-white/5 text-sm"
+                      className="flex items-center justify-between p-3.5 rounded-2xl rb-card text-sm"
                     >
-                      <span className="text-gray-300 font-medium">{sc.desc}</span>
-                      <kbd className="px-3 py-1 bg-white/10 text-white rounded-xl font-mono text-xs font-semibold border border-white/10 shadow-sm">
+                      <span className="text-ink-muted font-medium">{sc.desc}</span>
+                      <kbd className="px-3 py-1 bg-tint text-ink rounded-xl font-mono text-xs font-semibold border border-line shadow-sm">
                         {sc.key}
                       </kbd>
                     </div>
@@ -941,30 +1242,29 @@ const Settings = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
-                className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-8 space-y-6 shadow-xl"
+                className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
-                <div className="flex items-center gap-3 border-b border-white/5 pb-4">
-                  <div className="p-2.5 rounded-2xl bg-blue-500/10 text-blue-400">
+                <div className="flex items-center gap-3 border-b border-line pb-4">
+                  <div className="p-2.5 rounded-2xl bg-blue-500/10 text-blue-500">
                     <FiInfo size={22} />
                   </div>
                   <div>
-                    <h2 className="text-lg md:text-xl font-bold text-white">
+                    <h2 className="text-lg md:text-xl font-bold text-ink">
                       About RhythmBox
                     </h2>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-ink-muted">
                       Version 2.0 • Build branch upgrade/v2
                     </p>
                   </div>
                 </div>
 
-                <div className="divide-y divide-white/5 text-xs text-gray-400 space-y-3">
+                <div className="divide-y divide-line text-xs text-ink-muted space-y-3">
                   <div className="flex items-center justify-between pt-3">
                     <span className="font-medium">Connection Status</span>
-                    <span className="flex items-center gap-2 font-semibold text-white">
+                    <span className="flex items-center gap-2 font-semibold text-ink">
                       <span
-                        className={`w-2 h-2 rounded-full ${
-                          isOnline ? "bg-primary animate-pulse" : "bg-amber-400"
-                        }`}
+                        className={`w-2 h-2 rounded-full ${isOnline ? "bg-primary animate-pulse" : "bg-amber-400"
+                          }`}
                       />
                       {isOnline ? "Online" : "Offline Mode"}
                     </span>
@@ -972,7 +1272,7 @@ const Settings = () => {
 
                   <div className="flex items-center justify-between pt-3">
                     <span className="font-medium">Audio Engine & Stack</span>
-                    <span className="text-white font-medium">
+                    <span className="text-ink font-medium">
                       React 19 • Vite 7 • Tailwind v4 • JioSaavn CDN
                     </span>
                   </div>

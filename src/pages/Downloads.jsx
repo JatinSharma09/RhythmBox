@@ -95,20 +95,20 @@ const Downloads = () => {
   };
 
   return (
-    <div className="min-h-full bg-background pb-36 md:pb-28 px-4 md:px-8 py-6 max-w-6xl mx-auto space-y-6 select-none">
+    <div className="min-h-full bg-background pb-44 md:pb-28 px-4 md:px-8 py-6 max-w-6xl mx-auto space-y-6 select-none">
       {/* Header & Storage Banner */}
-      <div className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-3xl p-5 md:p-7 space-y-5">
+      <div className="rb-panel border rounded-3xl p-5 md:p-7 space-y-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
               <MdOfflinePin size={26} className="text-primary" />
-              <h1 className="text-2xl md:text-3xl font-display font-bold text-white tracking-tight">
+              <h1 className="text-2xl md:text-3xl font-display font-bold text-ink tracking-tight">
                 Offline Downloads
               </h1>
             </div>
-            <p className="text-xs md:text-sm text-gray-400 mt-1">
+            <p className="text-xs md:text-sm text-ink-muted mt-1">
               {snapshot.count} track{snapshot.count === 1 ? "" : "s"} saved locally •{" "}
-              <strong className="text-white">
+              <strong className="text-ink">
                 {offlineDownloads.formatBytes(snapshot.totalBytes)}
               </strong>{" "}
               used
@@ -118,13 +118,13 @@ const Downloads = () => {
           <span
             className={`inline-flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
               isOnline
-                ? "bg-primary/10 border-primary/25 text-primary"
-                : "bg-amber-500/15 border-amber-500/30 text-amber-300"
+                ? "bg-primary/10 border-primary/30 text-primary"
+                : "bg-amber-500/15 border-amber-500/30 text-amber-500"
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                isOnline ? "bg-primary animate-pulse" : "bg-amber-400"
+                isOnline ? "bg-primary animate-pulse" : "bg-amber-500"
               }`}
             />
             {isOnline ? "Online • Ready" : "Offline Mode Active"}
@@ -133,18 +133,18 @@ const Downloads = () => {
 
         {/* Action Bar */}
         {snapshot.count > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 onClick={handlePlayAll}
-                className="flex items-center gap-2 bg-primary hover:bg-green-400 text-black px-5 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-all cursor-pointer"
+                className="flex items-center gap-2 bg-primary hover:opacity-90 text-on-primary px-5 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-all cursor-pointer"
               >
                 <MdPlayArrow size={20} />
                 Play Offline
               </button>
               <button
                 onClick={handleShuffleAll}
-                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
+                className="flex items-center gap-2 bg-tint hover:bg-tint-hover border border-line text-ink px-4 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
               >
                 <MdShuffle size={18} />
                 Shuffle
@@ -156,7 +156,7 @@ const Downloads = () => {
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                 confirmClearAll
                   ? "bg-red-500 text-white border-red-500"
-                  : "bg-white/5 hover:bg-red-500/15 text-gray-300 hover:text-red-400 border-white/10"
+                  : "bg-tint hover:bg-red-500/15 text-ink-muted hover:text-red-500 border-line"
               }`}
             >
               <MdDeleteSweep size={16} />
@@ -168,7 +168,7 @@ const Downloads = () => {
 
       {/* Active Downloads Queue */}
       {snapshot.active.length > 0 && (
-        <section className="bg-surface/40 backdrop-blur-xl border border-primary/20 rounded-2xl p-4 md:p-5 space-y-3">
+        <section className="rb-panel border border-primary/25 rounded-2xl p-4 md:p-5 space-y-3">
           <h2 className="text-sm font-bold text-primary uppercase tracking-wider">
             Downloading ({snapshot.active.length})
           </h2>
@@ -176,7 +176,7 @@ const Downloads = () => {
             {snapshot.active.map(({ id, progress, song }) => (
               <div
                 key={id}
-                className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5"
+                className="flex items-center gap-3 p-3 rounded-xl rb-card"
               >
                 <img
                   src={song.image}
@@ -185,14 +185,14 @@ const Downloads = () => {
                 />
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-white truncate">
+                    <p className="text-sm font-semibold text-ink truncate">
                       {cleanTitle(song.title)}
                     </p>
-                    <span className="text-xs font-mono font-bold text-primary">
+                    <span className="text-xs font-mono font-bold text-primary tabular-nums">
                       {progress}%
                     </span>
                   </div>
-                  <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-tint-hover rounded-full overflow-hidden">
                     <div
                       className="h-full bg-primary transition-all duration-200 rounded-full"
                       style={{ width: `${progress}%` }}
@@ -203,7 +203,7 @@ const Downloads = () => {
                   type="button"
                   onClick={() => offlineDownloads.cancelDownload(id)}
                   aria-label="Cancel download"
-                  className="p-2 rounded-full text-gray-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                  className="p-2 rounded-full text-ink-muted hover:text-ink hover:bg-tint-hover cursor-pointer"
                 >
                   <MdClose size={18} />
                 </button>
@@ -219,18 +219,18 @@ const Downloads = () => {
           <div className="relative max-w-md">
             <MdSearch
               size={18}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
             />
             <input
               type="text"
               placeholder="Filter downloaded songs..."
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
-              className="w-full bg-surface/60 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-primary/50"
+              className="w-full rb-card rounded-full pl-10 pr-4 py-2 text-sm text-ink placeholder-ink-subtle focus:outline-none focus:border-primary/50"
             />
           </div>
 
-          <div className="bg-surface/40 backdrop-blur-xl border border-white/5 rounded-2xl divide-y divide-white/5 overflow-hidden">
+          <div className="rb-card rounded-2xl divide-y divide-line overflow-hidden content-auto">
             {filteredDownloads.map((track, idx) => (
               <div
                 key={track.id}
@@ -238,9 +238,9 @@ const Downloads = () => {
                   setQueue(filteredDownloads);
                   playSong(track, {}, idx);
                 }}
-                className="flex items-center gap-3 px-3 md:px-5 py-3 hover:bg-white/[0.05] transition-colors cursor-pointer group"
+                className="flex items-center gap-3 px-3 md:px-5 py-3 hover:bg-tint transition-colors cursor-pointer group"
               >
-                <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-white/5 flex-shrink-0">
+                <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tint flex-shrink-0">
                   <img
                     src={track.image}
                     alt={cleanTitle(track.title)}
@@ -250,16 +250,16 @@ const Downloads = () => {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">
+                  <p className="text-sm font-semibold text-ink truncate group-hover:text-primary transition-colors">
                     {cleanTitle(track.title)}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-400 mt-0.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted mt-0.5">
                     <span className="truncate">{track.artist}</span>
-                    <span className="text-gray-600">•</span>
-                    <span className="px-1.5 py-0.5 rounded bg-white/5 text-[10px] font-mono text-gray-300">
+                    <span className="text-ink-subtle">•</span>
+                    <span className="px-1.5 py-0.5 rounded bg-tint text-[10px] font-mono text-ink-muted">
                       {track.quality || "320kbps"}
                     </span>
-                    <span className="text-[11px] text-gray-500">
+                    <span className="text-[11px] text-ink-subtle tabular-nums">
                       {offlineDownloads.formatBytes(track.sizeBytes)}
                     </span>
                   </div>
@@ -271,7 +271,7 @@ const Downloads = () => {
                     onClick={(e) => handleSaveToDevice(e, track)}
                     aria-label={`Save ${cleanTitle(track.title)} file to device`}
                     title="Save file to device (.m4a)"
-                    className="p-2 rounded-full text-gray-400 hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                    className="p-2 rounded-full text-ink-muted hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                   >
                     <MdSaveAlt size={19} />
                   </button>
@@ -279,7 +279,7 @@ const Downloads = () => {
                     type="button"
                     onClick={(e) => handleRemoveTrack(e, track)}
                     aria-label={`Delete ${cleanTitle(track.title)} from downloads`}
-                    className="p-2 rounded-full text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    className="p-2 rounded-full text-ink-muted hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                   >
                     <MdDeleteOutline size={19} />
                   </button>
@@ -294,7 +294,7 @@ const Downloads = () => {
                       });
                     }}
                     aria-label={`More options for ${cleanTitle(track.title)}`}
-                    className="p-2 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    className="p-2 rounded-full text-ink-muted hover:text-ink hover:bg-tint-hover transition-colors cursor-pointer"
                   >
                     <MdMoreVert size={19} />
                   </button>
@@ -303,7 +303,7 @@ const Downloads = () => {
             ))}
 
             {filteredDownloads.length === 0 && (
-              <div className="text-center py-10 text-gray-400 text-sm">
+              <div className="text-center py-10 text-ink-muted text-sm">
                 No downloaded tracks match &ldquo;{filterQuery}&rdquo;.
               </div>
             )}
@@ -311,19 +311,19 @@ const Downloads = () => {
         </div>
       ) : (
         snapshot.active.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-surface/30 border border-white/5 rounded-3xl space-y-4">
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center rb-card rounded-3xl space-y-4">
             <div className="p-4 rounded-full bg-primary/10 text-primary">
               <MdDownloadForOffline size={40} />
             </div>
             <div className="space-y-1 max-w-sm">
-              <h2 className="text-lg font-bold text-white">No offline downloads yet</h2>
-              <p className="text-xs md:text-sm text-gray-400">
+              <h2 className="text-lg font-bold text-ink">No offline downloads yet</h2>
+              <p className="text-xs md:text-sm text-ink-muted">
                 Tap the download button in the player or choose &ldquo;Download Offline&rdquo; from any song&apos;s menu to listen without internet.
               </p>
             </div>
             <button
               onClick={() => navigate("/explore")}
-              className="px-6 py-2.5 rounded-full bg-primary text-black font-bold text-sm hover:bg-green-400 transition-colors cursor-pointer"
+              className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-bold text-sm hover:opacity-90 transition-opacity cursor-pointer"
             >
               Discover Music
             </button>

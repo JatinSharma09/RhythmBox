@@ -113,6 +113,25 @@ describe("settingsManager", () => {
     expect(updated.eqPreset).toBe("custom");
   });
 
+  it("persists theme, surface style, blur intensity, and accent color", () => {
+    const defaults = settingsManager.getSettings();
+    expect(defaults.theme).toBe("obsidian");
+    expect(defaults.surfaceStyle).toBe("simple");
+    expect(defaults.glassIntensity).toBe("balanced");
+    expect(defaults.accentColor).toBe("emerald");
+
+    settingsManager.setSetting("theme", "amoled");
+    settingsManager.setSetting("surfaceStyle", "liquid");
+    settingsManager.setSetting("glassIntensity", "deep");
+    settingsManager.setSetting("accentColor", "adaptive");
+
+    const updated = settingsManager.getSettings();
+    expect(updated.theme).toBe("amoled");
+    expect(updated.surfaceStyle).toBe("liquid");
+    expect(updated.glassIntensity).toBe("deep");
+    expect(updated.accentColor).toBe("adaptive");
+  });
+
   it("synchronizes lyricsFontSize with rhythmbox_lyrics_scale", () => {
     settingsManager.setSetting("lyricsFontSize", "large");
     expect(localStorage.getItem("rhythmbox_lyrics_scale")).toBe("1.25");

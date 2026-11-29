@@ -6,28 +6,25 @@ import { m, AnimatePresence } from "framer-motion";
 
 const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
   const dataToRender = Data || [];
-
-  // Responsive Pagination State
-  const [cardsPerPage, setCardsPerPage] = useState(4); // Default to mobile
+  const [cardsPerPage, setCardsPerPage] = useState(6);
   const [currentPage, setCurrentPage] = useState(0);
   const [direction, setDirection] = useState(0);
 
-  // Update cards per page based on screen width
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 640) { // sm breakpoint
-        setCardsPerPage(7);
-      } else {
+      if (window.innerWidth >= 1280) {
+        setCardsPerPage(6);
+      } else if (window.innerWidth >= 1024) {
         setCardsPerPage(4);
+      } else {
+        setCardsPerPage(6);
       }
-      setCurrentPage(0); // Reset page on resize
+      setCurrentPage(0);
     };
 
-    // Initial check
     handleResize();
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   const totalPages = Math.ceil(dataToRender.length / cardsPerPage);
@@ -35,14 +32,14 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
   const nextPage = () => {
     if (currentPage < totalPages - 1) {
       setDirection(1);
-      setCurrentPage(prev => prev + 1);
+      setCurrentPage((prev) => prev + 1);
     }
   };
 
   const prevPage = () => {
     if (currentPage > 0) {
       setDirection(-1);
-      setCurrentPage(prev => prev - 1);
+      setCurrentPage((prev) => prev - 1);
     }
   };
 
@@ -52,108 +49,96 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
   );
 
   const variants = {
-    enter: (direction) => ({
-      x: direction > 0 ? 50 : -50,
+    enter: (dir) => ({
+      x: dir > 0 ? 36 : -36,
       opacity: 0,
     }),
     center: {
       x: 0,
       opacity: 1,
     },
-    exit: (direction) => ({
-      x: direction > 0 ? -50 : 50,
+    exit: (dir) => ({
+      x: dir > 0 ? -36 : 36,
       opacity: 0,
     }),
   };
 
   return (
-    <div className="w-full">
-      {/* Header Section */}
+    <div className="w-full content-auto">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl md:text-3xl font-display font-bold text-white tracking-tight">
+        <h2 className="text-xl sm:text-2xl md:text-3xl font-display font-bold text-ink tracking-tight">
           {title}
         </h2>
 
-        {/* Navigation Arrows (Unified for Mobile & Desktop) */}
-        {!loading && (
-          <div className="flex items-center gap-2">
-            {dataToRender.length > cardsPerPage && (
-              <>
-                <button
-                  onClick={prevPage}
-                  disabled={currentPage === 0}
-                  className={`p-1 rounded-full transition-colors border border-white/10 ${currentPage === 0
-                    ? 'text-gray-600 cursor-not-allowed'
-                    : 'text-white hover:bg-white/10'
-                    }`}
-                  aria-label="Previous page"
-                >
-                  <MdChevronLeft size={22} />
-                </button>
-                <button
-                  onClick={nextPage}
-                  disabled={currentPage >= totalPages - 1}
-                  className={`p-1 rounded-full transition-colors border border-white/10 ${currentPage >= totalPages - 1
-                    ? 'text-gray-600 cursor-not-allowed'
-                    : 'text-white hover:bg-white/10'
-                    }`}
-                  aria-label="Next page"
-                >
-                  <MdChevronRight size={22} />
-                </button>
-              </>
-            )}
+        {!loading && dataToRender.length > cardsPerPage && (
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="text-[11px] font-mono text-ink-subtle mr-1 tabular-nums">
+              {currentPage + 1} / {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={prevPage}
+              disabled={currentPage === 0}
+              className={`p-1.5 rounded-full transition-colors border border-line ${
+                currentPage === 0
+                  ? "text-ink-subtle/40 cursor-not-allowed"
+                  : "text-ink bg-tint hover:bg-tint-hover cursor-pointer"
+              }`}
+              aria-label="Previous page"
+            >
+              <MdChevronLeft size={20} />
+            </button>
+            <button
+              type="button"
+              onClick={nextPage}
+              disabled={currentPage >= totalPages - 1}
+              className={`p-1.5 rounded-full transition-colors border border-line ${
+                currentPage >= totalPages - 1
+                  ? "text-ink-subtle/40 cursor-not-allowed"
+                  : "text-ink bg-tint hover:bg-tint-hover cursor-pointer"
+              }`}
+              aria-label="Next page"
+            >
+              <MdChevronRight size={20} />
+            </button>
           </div>
         )}
       </div>
 
       {loading ? (
         <>
-          {/* Mobile Skeleton */}
-          <div className="sm:hidden flex flex-col gap-1">
-            {[...Array(4)].map((_, index) => (
-              <CardSkeleton key={`skeleton-mobile-${index}`} compact={true} />
+          {/* Mobile Horizontal Skeleton */}
+          <div className="sm:hidden flex overflow-x-hidden gap-3 pb-2">
+            {[...Array(3)].map((_, index) => (
+              <div key={`skeleton-mobile-${index}`} className="flex-shrink-0 w-36">
+                <CardSkeleton compact={false} />
+              </div>
             ))}
           </div>
 
-          {/* Desktop Skeleton */}
-          <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
-            {[...Array(7)].map((_, index) => (
-              <div key={`skeleton-desktop-${index}`} className="w-full">
-                <CardSkeleton compact={false} />
-              </div>
+          <div className="hidden sm:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+            {[...Array(6)].map((_, index) => (
+              <CardSkeleton key={`skeleton-desktop-${index}`} compact={false} />
             ))}
           </div>
         </>
       ) : (
         <>
-          {/* Mobile: Compact List (4 items) */}
-          <div className="sm:hidden w-full">
-            <AnimatePresence mode="wait" custom={direction} initial={false}>
-              <m.div
-                key={`mobile-${currentPage}`}
-                custom={direction}
-                variants={variants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={{ type: "tween", ease: "easeInOut", duration: 0.2 }}
-                className="flex flex-col gap-1"
-              >
-                {currentCards.map((item, index) => (
-                  <Card
-                    key={`${currentPage}-${index}`}
-                    songData={item}
-                    compact={true}
-                    playSong={playSong}
-                    cleanTitle={cleanTitle}
-                  />
-                ))}
-              </m.div>
-            </AnimatePresence>
+          {/* Mobile: YouTube Music Horizontal Cover Carousel */}
+          <div className="sm:hidden flex overflow-x-auto snap-x snap-mandatory gap-3 no-scrollbar pt-1 pb-3 -mx-4 px-4 scroll-px-4">
+            {dataToRender.slice(0, 16).map((item, index) => (
+              <div key={`mob-trend-${item.id || index}`} className="flex-shrink-0 w-36 snap-start">
+                <Card
+                  songData={item}
+                  compact={false}
+                  playSong={playSong}
+                  cleanTitle={cleanTitle}
+                />
+              </div>
+            ))}
           </div>
 
-          {/* Desktop: Grid Layout (7 items) */}
+          {/* Desktop/Tablet: Smooth Animated Grid */}
           <div className="hidden sm:block w-full">
             <AnimatePresence mode="wait" custom={direction} initial={false}>
               <m.div
@@ -163,8 +148,8 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ type: "tween", ease: "easeInOut", duration: 0.2 }}
-                className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4"
+                transition={{ type: "tween", ease: "easeInOut", duration: 0.18 }}
+                className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4"
               >
                 {currentCards.map((item, index) => (
                   <div key={`${currentPage}-${index}`} className="w-full">
@@ -181,7 +166,7 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
           </div>
         </>
       )}
-    </div >
+    </div>
   );
 };
 
