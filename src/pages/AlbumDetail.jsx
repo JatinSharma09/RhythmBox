@@ -8,6 +8,7 @@ import { normalizeSong, extractImageUrl, extractArtistName, extractArtistId } fr
 import SongContextMenu from "../components/SongContextMenu";
 import MediaHeroHeader from "../components/MediaHeroHeader";
 import LivingEqualizer from "../components/LivingEqualizer";
+import { getInteractiveProps } from "../utils/a11y";
 import {
   MdPlayArrow,
   MdShuffle,
@@ -266,13 +267,15 @@ const AlbumDetail = () => {
                 );
                 const isActive =
                   currentSong?.id && String(currentSong.id) === String(song.id);
+                const handlePlayTrack = () => {
+                  setQueue(songs);
+                  playSong(song, {}, idx);
+                };
                 return (
                   <div
                     key={`${song.id}-${idx}`}
-                    onClick={() => {
-                      setQueue(songs);
-                      playSong(song, {}, idx);
-                    }}
+                    {...getInteractiveProps(handlePlayTrack, `Play ${cleanTitle(song.title)}`)}
+                    onClick={handlePlayTrack}
                     className={`grid grid-cols-[28px_1fr_auto] gap-3 items-center px-3 md:px-5 py-3 transition-colors cursor-pointer group ${
                       isActive ? "bg-primary/12" : "hover:bg-tint"
                     }`}

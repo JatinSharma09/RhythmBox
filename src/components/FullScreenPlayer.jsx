@@ -10,6 +10,7 @@ import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
 import EqualizerPanel from "./EqualizerPanel";
+import SafeImage from "./SafeImage";
 import {
   DndContext,
   closestCenter,
@@ -391,17 +392,22 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                           filter: "blur(30px) saturate(2.1)",
                         }}
                       />
-                      <m.img
+                      <m.div
                         initial={{ scale: 0.94, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{ delay: 0.1 }}
-                        src={currentSong?.image || "https://placehold.co/360x360/222222/FFFFFF?text=Song"}
-                        alt={cleanTitle(currentSong?.title) || "Song art"}
-                        width="360"
-                        height="360"
-                        decoding="async"
-                        className="relative z-10 w-full h-full rounded-2xl object-cover shadow-[0_22px_50px_rgba(0,0,0,0.65)] bg-white/5 border border-white/15"
-                      />
+                        className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_22px_50px_rgba(0,0,0,0.65)] bg-white/5 border border-white/15"
+                      >
+                        <SafeImage
+                          src={currentSong?.image}
+                          alt={cleanTitle(currentSong?.title) || "Song art"}
+                          width="360"
+                          height="360"
+                          iconSize={56}
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
+                      </m.div>
                     </div>
                   </div>
 
@@ -656,9 +662,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       </button>
 
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <img
-                          src={currentSong?.image || "https://placehold.co/80x80/222222/FFFFFF?text=Song"}
+                        <SafeImage
+                          src={currentSong?.image}
                           alt="Now Playing Thumbnail"
+                          iconSize={16}
                           className="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-white/5 shadow-md"
                         />
                         <div className="flex-1 min-w-0">

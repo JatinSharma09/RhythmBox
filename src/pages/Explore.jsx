@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/apiClient";
 import { PlayerContext } from "../context/PlayerContext";
 import { normalizeSong } from "../utils/songUtils";
+import { getInteractiveProps } from "../utils/a11y";
 import SongContextMenu from "../components/SongContextMenu";
+import SafeImage from "../components/SafeImage";
 import { FaSearch, FaSpinner, FaPlay } from "react-icons/fa";
 import { MdMoreVert, MdMusicNote } from "react-icons/md";
 
@@ -13,20 +15,23 @@ import { MdMoreVert, MdMusicNote } from "react-icons/md";
 const ResultCard = React.memo(({ item, type, onCardClick, onQuickPlay }) => {
   const imageUrl = item.image && item.image.length > 0
     ? item.image[item.image.length - 1].url
-    : `https://placehold.co/170x170/333333/FFFFFF?text=${type.toUpperCase()}`;
+    : "";
 
   const isArtist = type === "artist";
+  const label = item.title || item.name || "Result";
 
   return (
     <div
+      {...getInteractiveProps(() => onCardClick(item, type), `Open ${type} ${label}`)}
       className="relative group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer w-full max-w-[190px] hover:-translate-y-1 flex flex-col items-center text-center shadow-sm hover:shadow-xl"
       onClick={() => onCardClick(item, type)}
     >
       <div className="relative w-full aspect-square mb-3">
         <div className={`w-full h-full overflow-hidden ${isArtist ? "rounded-full" : "rounded-xl"} bg-tint`}>
-          <img
+          <SafeImage
             src={imageUrl}
-            alt={item.title || item.name || "Result"}
+            alt={label}
+            iconSize={28}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
           />
@@ -58,18 +63,20 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
   const { cleanTitle } = useContext(PlayerContext);
   const norm = normalizeSong(songData);
 
-  const imageUrl = norm?.image || `https://placehold.co/170x170/333333/FFFFFF?text=Song`;
+  const imageUrl = norm?.image || "";
 
   return (
     <div
+      {...getInteractiveProps(() => onCardClick(songData, "song"), `Play ${cleanTitle(norm?.title)}`)}
       onClick={() => onCardClick(songData, "song")}
       className="relative w-full group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer max-w-[190px] hover:-translate-y-1 shadow-sm hover:shadow-xl"
     >
       {/* Album Art */}
       <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-tint">
-        <img
+        <SafeImage
           src={imageUrl}
           alt={norm?.title || "Song"}
+          iconSize={28}
           className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
         />

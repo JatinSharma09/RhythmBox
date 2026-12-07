@@ -4,8 +4,10 @@ import { FaPlay, FaPause } from "react-icons/fa6";
 import { MdMoreVert } from "react-icons/md";
 import SongContextMenu from "./SongContextMenu";
 import LivingEqualizer from "./LivingEqualizer";
+import SafeImage from "./SafeImage";
 import { usePlayerState } from "../context/PlayerContext";
 import { normalizeSong } from "../utils/songUtils";
+import { getInteractiveProps } from "../utils/a11y";
 import api from "../services/apiClient";
 
 const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
@@ -52,24 +54,25 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
   };
 
   const displayTitle = cleanTitle ? cleanTitle(song.title) : song.title;
-  const fallbackImg = "https://placehold.co/200x200/18181D/FFFFFF?text=Music";
 
   // Compact horizontal row card
   if (compact) {
     return (
       <>
         <div
+          {...getInteractiveProps(handlePlay, `Play ${displayTitle} by ${song.artist}`)}
           className={`flex items-center gap-3 p-2 rounded-2xl rb-card transition-all cursor-pointer group ${
             isActive ? "border-primary/45 bg-primary/10" : "hover:bg-tint-hover"
           }`}
           onClick={handlePlay}
         >
           <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tint flex-shrink-0">
-            <img
-              src={song.image || fallbackImg}
+            <SafeImage
+              src={song.image}
               alt={`${displayTitle} cover`}
               width="48"
               height="48"
+              iconSize={18}
               loading="lazy"
               decoding="async"
               className="w-full h-full object-cover"
@@ -122,17 +125,19 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
   return (
     <>
       <div
+        {...getInteractiveProps(handlePlay, `Play ${displayTitle} by ${song.artist}`)}
         onClick={handlePlay}
         className={`relative w-full group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer hover:-translate-y-1 shadow-sm hover:shadow-xl ${
           isActive ? "ring-1 ring-primary/50 border-primary/45" : ""
         }`}
       >
         <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-tint">
-          <img
-            src={song.image || fallbackImg}
+          <SafeImage
+            src={song.image}
             alt={`${displayTitle} cover`}
             width="200"
             height="200"
+            iconSize={32}
             loading="lazy"
             decoding="async"
             className="object-cover w-full h-full transform group-hover:scale-105 transition-transform duration-300"

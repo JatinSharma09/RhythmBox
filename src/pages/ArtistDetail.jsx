@@ -6,6 +6,8 @@ import { normalizeSong, extractImageUrl } from "../utils/songUtils";
 import SongContextMenu from "../components/SongContextMenu";
 import MediaHeroHeader from "../components/MediaHeroHeader";
 import LivingEqualizer from "../components/LivingEqualizer";
+import SafeImage from "../components/SafeImage";
+import { getInteractiveProps } from "../utils/a11y";
 import {
   MdPlayArrow,
   MdShuffle,
@@ -205,6 +207,7 @@ const ArtistDetail = () => {
                 return (
                   <div
                     key={`${song.id}-${idx}`}
+                    {...getInteractiveProps(() => playSong(song), `Play ${cleanTitle(song.title)}`)}
                     onClick={() => playSong(song)}
                     className={`grid grid-cols-[28px_44px_1fr_auto] gap-3 items-center px-3 md:px-4 py-2.5 transition-colors cursor-pointer group ${
                       isActive ? "bg-primary/12" : "hover:bg-tint"
@@ -218,9 +221,10 @@ const ArtistDetail = () => {
                       )}
                     </span>
 
-                    <img
+                    <SafeImage
                       src={song.image}
                       alt={cleanTitle(song.title)}
+                      iconSize={16}
                       className="w-11 h-11 rounded-lg object-cover bg-tint"
                       loading="lazy"
                     />
@@ -287,21 +291,21 @@ const ArtistDetail = () => {
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {topAlbums.map((album) => {
-                const img =
-                  extractImageUrl(album) ||
-                  "https://placehold.co/170x170/222222/FFFFFF?text=Album";
+                const img = extractImageUrl(album);
+                const openAlbum = () =>
+                  navigate(`/album/${album.id}`, { state: { album } });
                 return (
                   <div
                     key={album.id}
-                    onClick={() =>
-                      navigate(`/album/${album.id}`, { state: { album } })
-                    }
+                    {...getInteractiveProps(openAlbum, `Open album ${cleanTitle(album.name || album.title)}`)}
+                    onClick={openAlbum}
                     className="group rb-card rounded-2xl p-3 cursor-pointer hover:-translate-y-0.5 shadow-sm hover:shadow-md"
                   >
                     <div className="aspect-square rounded-xl overflow-hidden bg-tint mb-3">
-                      <img
+                      <SafeImage
                         src={img}
                         alt={album.name || album.title}
+                        iconSize={28}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
                       />
@@ -327,21 +331,21 @@ const ArtistDetail = () => {
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {singles.map((single) => {
-                const img =
-                  extractImageUrl(single) ||
-                  "https://placehold.co/170x170/222222/FFFFFF?text=Single";
+                const img = extractImageUrl(single);
+                const openSingle = () =>
+                  navigate(`/album/${single.id}`, { state: { album: single } });
                 return (
                   <div
                     key={single.id}
-                    onClick={() =>
-                      navigate(`/album/${single.id}`, { state: { album: single } })
-                    }
+                    {...getInteractiveProps(openSingle, `Open single ${cleanTitle(single.name || single.title)}`)}
+                    onClick={openSingle}
                     className="group rb-card rounded-2xl p-3 cursor-pointer hover:-translate-y-0.5 shadow-sm hover:shadow-md"
                   >
                     <div className="aspect-square rounded-xl overflow-hidden bg-tint mb-3">
-                      <img
+                      <SafeImage
                         src={img}
                         alt={single.name || single.title}
+                        iconSize={28}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
                       />

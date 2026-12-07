@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { MdArrowBack } from "react-icons/md";
+import SafeImage from "./SafeImage";
 
 const MediaHeroHeader = ({
   image,
@@ -38,11 +39,12 @@ const MediaHeroHeader = ({
         </button>
 
         <div className="flex flex-col md:flex-row items-center md:items-end gap-5 sm:gap-6 text-center md:text-left">
-          <img
+          <SafeImage
             src={image}
             alt={alt}
             width="224"
             height="224"
+            iconSize={48}
             className={`w-36 h-36 sm:w-44 sm:h-44 md:w-52 md:h-52 object-cover shadow-2xl border border-line-strong bg-tint flex-shrink-0 ${
               circular ? "rounded-full" : "rounded-2xl"
             }`}

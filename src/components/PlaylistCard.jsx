@@ -1,5 +1,7 @@
 import React, { useMemo } from "react";
 import { FaPlay } from "react-icons/fa6";
+import SafeImage from "./SafeImage";
+import { getInteractiveProps } from "../utils/a11y";
 
 const PlaylistCard = ({
   playlist,
@@ -28,7 +30,6 @@ const PlaylistCard = ({
     return cleanTitle ? cleanTitle(name) : name;
   };
 
-  const fallbackImg = "https://placehold.co/220x220/18181D/FFFFFF?text=Playlist";
   const title = getCleanTitle(playlist?.name || "Playlist");
   const count = playlist?.songCount ?? playlist?.songs?.length ?? 0;
 
@@ -43,11 +44,12 @@ const PlaylistCard = ({
     return null;
   }, [playlist]);
 
-  const coverImg = playlist?.image || playlist?.songs?.[0]?.image || fallbackImg;
+  const coverImg = playlist?.image || playlist?.songs?.[0]?.image || "";
 
   if (compact) {
     return (
       <div
+        {...getInteractiveProps(handlePlaylistClick, `Open playlist ${title}`)}
         className="flex items-center gap-3 p-2 rounded-2xl rb-card hover:bg-tint-hover transition-colors cursor-pointer group"
         onClick={handlePlaylistClick}
       >
@@ -55,15 +57,16 @@ const PlaylistCard = ({
           {collage ? (
             <div className="grid grid-cols-2 grid-rows-2 w-full h-full">
               {collage.map((src, i) => (
-                <img key={i} src={src} alt="" className="w-full h-full object-cover" loading="lazy" />
+                <SafeImage key={i} src={src} alt="" iconSize={12} className="w-full h-full object-cover" loading="lazy" />
               ))}
             </div>
           ) : (
-            <img
+            <SafeImage
               src={coverImg}
               alt={`${title} cover`}
               width="48"
               height="48"
+              iconSize={18}
               loading="lazy"
               decoding="async"
               className="w-full h-full object-cover"
@@ -85,6 +88,7 @@ const PlaylistCard = ({
 
   return (
     <div
+      {...getInteractiveProps(handlePlaylistClick, `Open playlist ${title}`)}
       className="relative group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer hover:-translate-y-1 shadow-sm hover:shadow-xl h-full flex flex-col"
       onClick={handlePlaylistClick}
     >
@@ -92,15 +96,16 @@ const PlaylistCard = ({
         {collage ? (
           <div className="grid grid-cols-2 grid-rows-2 w-full h-full transform group-hover:scale-105 transition-transform duration-300">
             {collage.map((src, i) => (
-              <img key={i} src={src} alt="" className="w-full h-full object-cover" loading="lazy" />
+              <SafeImage key={i} src={src} alt="" iconSize={16} className="w-full h-full object-cover" loading="lazy" />
             ))}
           </div>
         ) : (
-          <img
+          <SafeImage
             src={coverImg}
             alt={`${title} cover`}
             width="220"
             height="220"
+            iconSize={34}
             loading="lazy"
             decoding="async"
             className="object-cover w-full h-full transform group-hover:scale-105 transition-transform duration-300"

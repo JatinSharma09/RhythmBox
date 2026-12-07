@@ -13,7 +13,7 @@
   --rb-elevated: #1a1a22;
   --rb-ink: #fafafa;
   --rb-ink-muted: #a1a1aa;
-  --rb-ink-subtle: #71717a;
+  --rb-ink-subtle: #8b8b96;
   --rb-tint: rgba(255, 255, 255, 0.05);
   --rb-tint-hover: rgba(255, 255, 255, 0.1);
   --rb-line: rgba(255, 255, 255, 0.08);
@@ -34,8 +34,8 @@
   --rb-surface: #08080b;
   --rb-elevated: #101015;
   --rb-ink: #ffffff;
-  --rb-ink-muted: #9ca3af;
-  --rb-ink-subtle: #6b7280;
+  --rb-ink-muted: #a1a1aa;
+  --rb-ink-subtle: #8b93a1;
   --rb-tint: rgba(255, 255, 255, 0.05);
   --rb-tint-hover: rgba(255, 255, 255, 0.11);
   --rb-line: rgba(255, 255, 255, 0.1);
@@ -57,7 +57,7 @@
   --rb-elevated: #ffffff;
   --rb-ink: #09090b;
   --rb-ink-muted: #52525b;
-  --rb-ink-subtle: #71717a;
+  --rb-ink-subtle: #5c5c66;
   --rb-tint: rgba(9, 9, 11, 0.045);
   --rb-tint-hover: rgba(9, 9, 11, 0.09);
   --rb-line: rgba(9, 9, 11, 0.085);
@@ -168,6 +168,11 @@
 @layer base {
   body {
     @apply bg-background text-ink font-sans antialiased transition-colors duration-200;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--rb-primary);
+    outline-offset: 2px;
   }
 
   h1,

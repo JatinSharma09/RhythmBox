@@ -4,6 +4,8 @@ import { PlayerContext } from "../context/PlayerContext";
 import { useToast } from "../context/ToastContext";
 import offlineDownloads from "../services/offlineDownloads";
 import SongContextMenu from "../components/SongContextMenu";
+import SafeImage from "../components/SafeImage";
+import { getInteractiveProps } from "../utils/a11y";
 import {
   MdPlayArrow,
   MdShuffle,
@@ -178,9 +180,10 @@ const Downloads = () => {
                 key={id}
                 className="flex items-center gap-3 p-3 rounded-xl rb-card"
               >
-                <img
+                <SafeImage
                   src={song.image}
                   alt={cleanTitle(song.title)}
+                  iconSize={16}
                   className="w-11 h-11 rounded-lg object-cover flex-shrink-0"
                 />
                 <div className="flex-1 min-w-0 space-y-1.5">
@@ -231,19 +234,23 @@ const Downloads = () => {
           </div>
 
           <div className="rb-card rounded-2xl divide-y divide-line overflow-hidden content-auto">
-            {filteredDownloads.map((track, idx) => (
+            {filteredDownloads.map((track, idx) => {
+              const handlePlayTrack = () => {
+                setQueue(filteredDownloads);
+                playSong(track, {}, idx);
+              };
+              return (
               <div
                 key={track.id}
-                onClick={() => {
-                  setQueue(filteredDownloads);
-                  playSong(track, {}, idx);
-                }}
+                {...getInteractiveProps(handlePlayTrack, `Play downloaded track ${cleanTitle(track.title)}`)}
+                onClick={handlePlayTrack}
                 className="flex items-center gap-3 px-3 md:px-5 py-3 hover:bg-tint transition-colors cursor-pointer group"
               >
                 <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-tint flex-shrink-0">
-                  <img
+                  <SafeImage
                     src={track.image}
                     alt={cleanTitle(track.title)}
+                    iconSize={18}
                     className="w-full h-full object-cover"
                     loading="lazy"
                   />
@@ -300,7 +307,8 @@ const Downloads = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             {filteredDownloads.length === 0 && (
               <div className="text-center py-10 text-ink-muted text-sm">

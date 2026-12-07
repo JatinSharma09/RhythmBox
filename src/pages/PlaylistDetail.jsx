@@ -8,6 +8,8 @@ import { decodePlaylistFromParam, sharePlaylist } from "../utils/playlistShare";
 import SongContextMenu from "../components/SongContextMenu";
 import MediaHeroHeader from "../components/MediaHeroHeader";
 import LivingEqualizer from "../components/LivingEqualizer";
+import SafeImage from "../components/SafeImage";
+import { getInteractiveProps } from "../utils/a11y";
 import {
   DndContext,
   closestCenter,
@@ -76,16 +78,18 @@ const SortablePlaylistTrackRow = ({
   const img =
     song.image?.[1]?.url ||
     song.image?.[0]?.url ||
-    (typeof song.image === "string" ? song.image : "") ||
-    "https://placehold.co/44x44/222222/FFFFFF?text=Song";
+    (typeof song.image === "string" ? song.image : "");
+
+  const activatePlay = () => {
+    if (!isDragging) onPlay(song);
+  };
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      onClick={() => {
-        if (!isDragging) onPlay(song);
-      }}
+      {...getInteractiveProps(activatePlay, `Play ${title} by ${artist}`)}
+      onClick={activatePlay}
       className={`flex items-center gap-3 p-2.5 rounded-xl cursor-pointer transition-colors group ${
         isActive ? "bg-primary/12" : "hover:bg-tint active:bg-tint-hover"
       }`}
@@ -104,9 +108,10 @@ const SortablePlaylistTrackRow = ({
       )}
 
       <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-tint flex-shrink-0">
-        <img
+        <SafeImage
           src={img}
           alt={title}
+          iconSize={16}
           className="w-full h-full object-cover"
           loading="lazy"
         />

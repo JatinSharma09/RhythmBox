@@ -30,6 +30,13 @@ const App = () => {
       <PlayerProvider>
         <BrowserRouter>
           <div className="flex h-screen overflow-hidden bg-background text-ink">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-full focus:bg-primary focus:text-on-primary focus:font-semibold focus:text-xs focus:shadow-lg"
+            >
+              Skip to main content
+            </a>
+
             {/* Full-Height Left Sidebar / Mobile Floating Nav Capsule */}
             <Sidebar />
 
@@ -37,7 +44,7 @@ const App = () => {
             <main className="flex flex-col flex-1 bg-background text-ink min-w-0 relative">
               <Navbar />
 
-              <div className="flex-1 overflow-y-auto">
+              <div id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
                 <Suspense fallback={<PageSkeletonFallback />}>
                   <Routes>
                     <Route path="/" element={<Home />} />

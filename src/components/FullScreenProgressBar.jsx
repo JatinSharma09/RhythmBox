@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import audioEngine from "../services/audioEngine";
+import { formatDurationSpoken } from "../utils/a11y";
 
 function formatTime(time) {
   if (isNaN(time) || time < 0) return "0:00";
@@ -77,6 +78,10 @@ const FullScreenProgressBar = ({ className = "" }) => {
           onMouseUp={handleSeekEnd}
           onTouchEnd={handleSeekEnd}
           aria-label="Seek time slider"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(timeInfo.duration || 0)}
+          aria-valuenow={Math.round(displayCurrent || 0)}
+          aria-valuetext={`${formatDurationSpoken(displayCurrent)} of ${formatDurationSpoken(timeInfo.duration)}`}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
       </div>

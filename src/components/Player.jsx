@@ -6,6 +6,8 @@ import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
 import PlayerProgressBar from "./PlayerProgressBar";
 import LivingEqualizer from "./LivingEqualizer";
+import SafeImage from "./SafeImage";
+import { getInteractiveProps } from "../utils/a11y";
 import {
   MdShuffle,
   MdRepeat,
@@ -219,17 +221,19 @@ const Player = () => {
                   return (
                     <div
                       key={`${item.id}-${idx}`}
+                      {...getInteractiveProps(() => playSong(item, {}, idx), `Play ${cleanTitle(item.title)}`)}
                       onClick={() => playSong(item, {}, idx)}
                       className={`flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-colors group ${
                         active ? "bg-primary/15 text-primary" : "hover:bg-tint text-ink"
                       }`}
                     >
                       <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-tint flex-shrink-0">
-                        <img
-                          src={item.image || "https://placehold.co/80x80/222222/FFFFFF?text=Song"}
+                        <SafeImage
+                          src={item.image}
                           alt={cleanTitle(item.title)}
                           width="40"
                           height="40"
+                          iconSize={16}
                           loading="lazy"
                           className="w-full h-full object-cover"
                         />
@@ -278,11 +282,12 @@ const Player = () => {
             <PlayerProgressBar edgeOnly />
             <div className="flex items-center gap-3 p-2.5">
               <div className="relative h-11 w-11 rounded-xl overflow-hidden shadow-md flex-shrink-0 bg-tint">
-                <img
-                  src={currentSong?.image || "https://placehold.co/96x96/222222/FFFFFF?text=Song"}
+                <SafeImage
+                  src={currentSong?.image}
                   alt={currentSong?.title ? `${cleanTitle(currentSong.title)} cover` : "Song cover"}
                   width="44"
                   height="44"
+                  iconSize={18}
                   decoding="async"
                   className="h-full w-full object-cover"
                 />
@@ -336,33 +341,37 @@ const Player = () => {
           <div className="hidden md:flex items-center justify-between px-4 lg:px-5 py-2.5 gap-4 h-[76px]">
             {/* Left: Art, Title, Quick Actions */}
             <div className="flex items-center flex-1 min-w-0 gap-3">
-              <div
+              <button
+                type="button"
                 onClick={() => setIsFullScreen(true)}
-                className="relative group flex-shrink-0 cursor-pointer"
+                aria-label="Open full screen player"
+                className="relative group flex-shrink-0 cursor-pointer rounded-xl"
               >
-                <img
-                  src={currentSong?.image || "https://placehold.co/112x112/222222/FFFFFF?text=Song"}
+                <SafeImage
+                  src={currentSong?.image}
                   alt={currentSong?.title ? `${cleanTitle(currentSong.title)} cover` : "Song cover"}
                   width="52"
                   height="52"
+                  iconSize={20}
                   decoding="async"
                   className={`h-13 w-13 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform duration-200 bg-tint ${
                     isPlaying ? "ring-2 ring-primary/40" : ""
                   }`}
                 />
-              </div>
+              </button>
 
               <div className="min-w-0 flex-1 max-w-[210px]">
                 <div className="flex items-center gap-1.5">
                   {isPlaying && (
                     <LivingEqualizer isPlaying={true} className="text-primary flex-shrink-0 h-3 w-3" />
                   )}
-                  <p
+                  <button
+                    type="button"
                     onClick={() => setIsFullScreen(true)}
-                    className="text-ink font-display font-semibold text-sm lg:text-base truncate cursor-pointer hover:underline decoration-primary"
+                    className="text-ink font-display font-semibold text-sm lg:text-base truncate cursor-pointer hover:underline decoration-primary text-left"
                   >
                     {cleanTitle(currentSong?.title) || "No song playing"}
-                  </p>
+                  </button>
                 </div>
                 <button
                   type="button"
@@ -554,6 +563,10 @@ const Player = () => {
                     value={volume}
                     onChange={handleVolumeChange}
                     aria-label="Volume slider"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(volume * 100)}
+                    aria-valuetext={`${Math.round(volume * 100)}% volume`}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
                 </div>
