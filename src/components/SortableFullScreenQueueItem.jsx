@@ -1,9 +1,9 @@
 import React from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { MdDragHandle } from 'react-icons/md';
+import { MdDragHandle, MdClose } from 'react-icons/md';
 
-const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTitle }) => {
+const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTitle, onRemove }) => {
   const {
     attributes,
     listeners,
@@ -27,11 +27,13 @@ const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTi
         title: song.name || song?.title,
         artist: song.artists?.primary?.[0]?.name || song?.artist,
         album: song.album?.name || song?.album,
-        image: song.image?.[2]?.url || song?.image,
+        image: song.image?.[2]?.url || song.image?.[0]?.url || song?.image,
         url: song.downloadUrl?.[4]?.url || song?.url,
       });
     }
   };
+
+  const title = cleanTitle ? cleanTitle(song?.name || song?.title) : (song?.name || song?.title);
 
   return (
     <div
@@ -58,23 +60,42 @@ const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTi
         className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"
         onClick={handlePlay}
       >
-        <img
-          src={song.image?.[1]?.url || song?.image}
-          className="h-11 w-11 rounded-lg object-cover flex-shrink-0"
-          loading="lazy"
-          alt=""
-        />
+        <div className="h-11 w-11 rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
+          <img
+            src={song.image?.[1]?.url || song.image?.[0]?.url || song?.image || "https://placehold.co/44x44/222222/FFFFFF?text=Song"}
+            alt={`${title} art`}
+            width="44"
+            height="44"
+            decoding="async"
+            className="w-full h-full object-cover"
+          />
+        </div>
         <div className="flex-1 min-w-0">
           <p className="text-white font-medium truncate text-sm">
-            {cleanTitle(song?.name || song?.title)}
+            {title}
           </p>
           <p className="text-gray-400 text-xs truncate">
-            {song.artists?.primary?.[0]?.name || song?.artist}
+            {song.artists?.primary?.[0]?.name || song?.artist || "Unknown Artist"}
           </p>
         </div>
       </div>
+
+      {/* Remove from Queue */}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(index);
+          }}
+          className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex-shrink-0"
+          aria-label={`Remove ${title} from queue`}
+        >
+          <MdClose size={18} />
+        </button>
+      )}
     </div>
   );
 };
 
-export default SortableFullScreenQueueItem;
+export default React.memo(SortableFullScreenQueueItem);

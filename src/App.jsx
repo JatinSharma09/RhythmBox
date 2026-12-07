@@ -1,62 +1,84 @@
 import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { LazyMotion, domAnimation } from "framer-motion";
 import { PlayerProvider } from "./context/PlayerContext";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import Player from "./components/Player";
+import CommandPalette from "./components/CommandPalette";
+import PageSkeletonFallback from "./components/PageSkeletonFallback";
+import ReloadPrompt from "./components/ReloadPrompt";
+import ShortcutsModal from "./components/ShortcutsModal";
+import DocumentTitleManager from "./components/DocumentTitleManager";
+import ThemeManager from "./components/ThemeManager";
 
-// Lazy load pages
 const Home = lazy(() => import("./pages/Home"));
 const Explore = lazy(() => import("./pages/Explore"));
 const Playlists = lazy(() => import("./pages/Playlists"));
 const History = lazy(() => import("./pages/History"));
 const Favorites = lazy(() => import("./pages/Favorites"));
-const ForYou = lazy(() => import("./pages/ForYou"));
 const PlaylistDetail = lazy(() => import("./pages/PlaylistDetail"));
+const ArtistDetail = lazy(() => import("./pages/ArtistDetail"));
+const AlbumDetail = lazy(() => import("./pages/AlbumDetail"));
+const Downloads = lazy(() => import("./pages/Downloads"));
+const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-
-// Loading fallback component
-const PageLoader = () => (
-  <div className="flex items-center justify-center h-full text-white">
-    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500"></div>
-  </div>
-);
 
 const App = () => {
   return (
-    <PlayerProvider>
-      <BrowserRouter>
-        <div className="flex h-screen overflow-hidden">
-          {/* Sidebar - always visible */}
-          <Sidebar />
+    <LazyMotion features={domAnimation}>
+      <PlayerProvider>
+        <BrowserRouter>
+          <div className="flex h-screen overflow-hidden bg-background text-ink">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-full focus:bg-primary focus:text-on-primary focus:font-semibold focus:text-xs focus:shadow-lg"
+            >
+              Skip to main content
+            </a>
 
-          {/* Main content area */}
-          <main className="flex flex-col flex-1 bg-background text-white">
-            {/* Navbar - always on top */}
-            <Navbar />
+            {/* Full-Height Left Sidebar / Mobile Floating Nav Capsule */}
+            <Sidebar />
 
-            {/* Page content */}
-            <div className="flex-1 overflow-y-auto">
-              <Suspense fallback={<PageLoader />}>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/explore" element={<Explore />} />
-                  <Route path="/playlists" element={<Playlists />} />
-                  <Route path="/history" element={<History />} />
-                  <Route path="/favorites" element={<Favorites />} />
-                  <Route path="/foryou" element={<ForYou />} />
-                  <Route path="/playlist/:id" element={<PlaylistDetail />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Suspense>
-            </div>
+            {/* Simple Spacious Main Stage */}
+            <main className="flex flex-col flex-1 bg-background text-ink min-w-0 relative">
+              <Navbar />
 
-            {/* Music player - always at bottom */}
-          </main>
-          <Player />
-        </div>
-      </BrowserRouter>
-    </PlayerProvider >
+              <div id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
+                <Suspense fallback={<PageSkeletonFallback />}>
+                  <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/explore" element={<Explore />} />
+                    <Route path="/playlists" element={<Playlists />} />
+                    <Route path="/history" element={<History />} />
+                    <Route path="/favorites" element={<Favorites />} />
+                    <Route path="/foryou" element={<Navigate to="/" replace />} />
+                    <Route path="/playlist/:id" element={<PlaylistDetail />} />
+                    <Route path="/artist/:id" element={<ArtistDetail />} />
+                    <Route path="/album/:id" element={<AlbumDetail />} />
+                    <Route path="/downloads" element={<Downloads />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </div>
+
+              {/* Floating Bottom Player Dock centered cleanly over Main Stage */}
+              <Player />
+            </main>
+
+            {/* In-App PWA Update Available Prompt */}
+            <ReloadPrompt />
+
+            {/* Overlays & Headless Sync */}
+            <ThemeManager />
+            <CommandPalette />
+            <ShortcutsModal />
+            <DocumentTitleManager />
+          </div>
+        </BrowserRouter>
+      </PlayerProvider>
+    </LazyMotion>
   );
 };
 

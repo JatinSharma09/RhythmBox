@@ -1,23 +1,338 @@
-import React, { useContext } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import React, { useContext, useEffect, useState, useMemo, useRef } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PlayerContext } from "../context/PlayerContext";
-import { FaPlay, FaArrowLeft } from "react-icons/fa";
-import { MdShuffle, MdPlayArrow } from "react-icons/md";
+import { useToast } from "../context/ToastContext";
+import api from "../services/apiClient";
+import { normalizeSong, parseDurationSeconds } from "../utils/songUtils";
+import { decodePlaylistFromParam, sharePlaylist } from "../utils/playlistShare";
+import SongContextMenu from "../components/SongContextMenu";
+import MediaHeroHeader from "../components/MediaHeroHeader";
+import LivingEqualizer from "../components/LivingEqualizer";
+import SafeImage from "../components/SafeImage";
+import { getInteractiveProps } from "../utils/a11y";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { FaSpinner } from "react-icons/fa";
+import {
+  MdShuffle,
+  MdPlayArrow,
+  MdMoreVert,
+  MdDragHandle,
+  MdEdit,
+  MdContentCopy,
+  MdShare,
+  MdDeleteOutline,
+  MdClose,
+  MdQueueMusic,
+  MdLibraryAdd,
+} from "react-icons/md";
+
+const SortablePlaylistTrackRow = ({
+  song,
+  index,
+  isCustom,
+  isActive,
+  isPlaying,
+  cleanTitle,
+  resolvedDuration,
+  onPlay,
+  onRemove,
+  onOpenMenu,
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: `${song.id}-${index}`, disabled: !isCustom });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+    zIndex: isDragging ? 20 : 1,
+  };
+
+  const title = cleanTitle(song.name || song.title);
+  const artist =
+    song.artists?.all?.[0]?.name ||
+    song.artists?.primary?.[0]?.name ||
+    song.artist ||
+    "Unknown";
+  const img =
+    song.image?.[1]?.url ||
+    song.image?.[0]?.url ||
+    (typeof song.image === "string" ? song.image : "");
+
+  const activatePlay = () => {
+    if (!isDragging) onPlay(song);
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...getInteractiveProps(activatePlay, `Play ${title} by ${artist}`)}
+      onClick={activatePlay}
+      className={`flex items-center gap-3 p-2.5 rounded-xl cursor-pointer transition-colors group ${
+        isActive ? "bg-primary/12" : "hover:bg-tint active:bg-tint-hover"
+      }`}
+    >
+      {isCustom && (
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Drag to reorder track"
+          className="p-1 text-ink-subtle hover:text-ink cursor-grab active:cursor-grabbing touch-none flex-shrink-0"
+        >
+          <MdDragHandle size={20} />
+        </button>
+      )}
+
+      <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-tint flex-shrink-0">
+        <SafeImage
+          src={img}
+          alt={title}
+          iconSize={16}
+          className="w-full h-full object-cover"
+          loading="lazy"
+        />
+        {isActive && (
+          <div className="absolute inset-0 bg-black/55 flex items-center justify-center text-primary">
+            <LivingEqualizer isPlaying={isPlaying} />
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <p
+          className={`text-sm font-medium truncate transition-colors ${
+            isActive ? "text-primary font-semibold" : "text-ink group-hover:text-primary"
+          }`}
+        >
+          {title}
+        </p>
+        <p className="text-ink-muted text-xs truncate">{artist}</p>
+      </div>
+
+      <div className="flex items-center gap-1.5 flex-shrink-0">
+        {(() => {
+          const dur = parseDurationSeconds(song.duration) || resolvedDuration || 0;
+          return (
+            <span className="text-ink-subtle text-xs tabular-nums hidden sm:inline">
+              {dur > 0
+                ? `${Math.floor(dur / 60)}:${(dur % 60).toString().padStart(2, "0")}`
+                : ""}
+            </span>
+          );
+        })()}
+        {isCustom && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove(song.id);
+            }}
+            aria-label={`Remove ${title} from playlist`}
+            className="p-1.5 rounded-full text-ink-subtle hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+          >
+            <MdClose size={17} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenMenu(song, e.currentTarget.getBoundingClientRect());
+          }}
+          aria-label={`Options for ${title}`}
+          className="p-1.5 rounded-full text-ink-muted hover:text-ink hover:bg-tint-hover transition-colors cursor-pointer"
+        >
+          <MdMoreVert size={18} />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const PlaylistDetail = () => {
+  const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { playSong, cleanTitle, setQueue } = useContext(PlayerContext);
+  const { addToast } = useToast();
+  const {
+    playSong,
+    cleanTitle,
+    setQueue,
+    addMultipleToQueue,
+    currentSong,
+    isPlaying,
+    playlists,
+    renamePlaylist,
+    reorderPlaylistSongs,
+    duplicatePlaylist,
+    removeFromPlaylist,
+    deletePlaylist,
+    createPlaylist,
+  } = useContext(PlayerContext);
 
-  const playlist = location.state?.playlist;
+  const sharedDataParam = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("data");
+  }, [location.search]);
 
-  if (!playlist) {
+  const customMatch = useMemo(
+    () => playlists?.find((pl) => String(pl.id) === String(id)) || null,
+    [playlists, id]
+  );
+
+  const sharedPlaylist = useMemo(() => {
+    if (id === "shared" && sharedDataParam) {
+      return decodePlaylistFromParam(sharedDataParam);
+    }
+    return null;
+  }, [id, sharedDataParam]);
+
+  const [remotePlaylist, setRemotePlaylist] = useState(
+    location.state?.playlist || null
+  );
+  const [loading, setLoading] = useState(
+    !customMatch && !sharedPlaylist && !location.state?.playlist
+  );
+  const [error, setError] = useState(null);
+  const [menuState, setMenuState] = useState({ open: false, song: null, rect: null });
+
+  // Rename / Edit Modal state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [durationMap, setDurationMap] = useState({});
+  const fetchedDurationIdsRef = useRef(new Set());
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  useEffect(() => {
+    if (customMatch || sharedPlaylist) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
+    if (location.state?.playlist) {
+      setRemotePlaylist(location.state.playlist);
+      setLoading(false);
+      return;
+    }
+    if (!id || id === "shared") {
+      setError("Shared playlist link is invalid or incomplete.");
+      setLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setLoading(true);
+    setError(null);
+    api
+      .getPlaylist(id)
+      .then((data) => {
+        if (isMounted) {
+          if (data) {
+            setRemotePlaylist(data);
+          } else {
+            setError("Playlist not found");
+          }
+        }
+      })
+      .catch((err) => {
+        if (isMounted) setError(err.message || "Failed to load playlist");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id, customMatch, sharedPlaylist, location.state?.playlist]);
+
+  const playlist = customMatch || sharedPlaylist || remotePlaylist;
+  const isCustom = Boolean(customMatch);
+
+  // Batch-enrich missing track durations (e.g. from older localStorage history/favorites)
+  useEffect(() => {
+    const rawList = playlist?.songs || [];
+    const missingIds = rawList
+      .filter((s) => {
+        const sid = s?.id ? String(s.id) : "";
+        return sid && parseDurationSeconds(s.duration) <= 0 && !fetchedDurationIdsRef.current.has(sid);
+      })
+      .map((s) => String(s.id));
+
+    if (missingIds.length === 0) return;
+    missingIds.forEach((sid) => fetchedDurationIdsRef.current.add(sid));
+
+    let mounted = true;
+    api
+      .getSongsByIds(missingIds)
+      .then((fetchedSongs) => {
+        if (!mounted || !Array.isArray(fetchedSongs) || fetchedSongs.length === 0) return;
+        const updates = {};
+        for (const s of fetchedSongs) {
+          const d = parseDurationSeconds(s?.duration);
+          if (s?.id && d > 0) {
+            updates[String(s.id)] = d;
+          }
+        }
+        if (Object.keys(updates).length > 0) {
+          setDurationMap((prev) => ({ ...prev, ...updates }));
+        }
+      })
+      .catch(() => {
+        // Non-critical enrichment fallback
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [playlist]);
+
+  if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-white p-6">
-        <p className="text-gray-400 mb-4">Playlist not found</p>
+      <div className="flex flex-col items-center justify-center h-full text-ink p-6">
+        <FaSpinner className="animate-spin text-primary text-4xl mb-4" />
+        <p className="text-ink-muted text-sm">Loading playlist...</p>
+      </div>
+    );
+  }
+
+  if (error || !playlist) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-ink p-6 text-center">
+        <p className="text-ink-muted mb-4">{error || "Playlist not found"}</p>
         <button
           onClick={() => navigate(-1)}
-          className="text-primary hover:underline"
+          className="px-4 py-2 rounded-full bg-tint hover:bg-tint-hover border border-line text-sm text-ink cursor-pointer"
         >
           Go back
         </button>
@@ -25,162 +340,286 @@ const PlaylistDetail = () => {
     );
   }
 
+  const normalizedSongs = (playlist.songs || []).map(normalizeSong).filter((s) => s && s.url);
+
   const handlePlaySong = (song) => {
-    playSong({
-      id: song.id,
-      title: song.name,
-      artist: song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown Artist",
-      album: song.album?.name || "",
-      image: song.image?.[2]?.url || song.image?.[0]?.url,
-      url: song.downloadUrl?.[4]?.url || song.downloadUrl?.[0]?.url,
-    });
+    playSong(normalizeSong(song));
   };
 
   const handlePlayAll = () => {
-    if (playlist.songs?.length > 0) {
-      const normalizedSongs = playlist.songs.map(song => ({
-        id: song.id,
-        title: song.name,
-        artist: song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown Artist",
-        album: song.album?.name || "",
-        image: song.image?.[2]?.url || song.image?.[0]?.url,
-        url: song.downloadUrl?.[4]?.url || song.downloadUrl?.[0]?.url,
-      }));
+    if (normalizedSongs.length > 0) {
       setQueue(normalizedSongs);
-      playSong(normalizedSongs[0]);
+      playSong(normalizedSongs[0], {}, 0);
     }
   };
 
   const handleShufflePlay = () => {
-    if (playlist.songs?.length > 0) {
-      const normalizedSongs = playlist.songs.map(song => ({
-        id: song.id,
-        title: song.name,
-        artist: song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown Artist",
-        album: song.album?.name || "",
-        image: song.image?.[2]?.url || song.image?.[0]?.url,
-        url: song.downloadUrl?.[4]?.url || song.downloadUrl?.[0]?.url,
-      }));
+    if (normalizedSongs.length > 0) {
       const shuffled = [...normalizedSongs].sort(() => Math.random() - 0.5);
       setQueue(shuffled);
-      playSong(shuffled[0]);
+      playSong(shuffled[0], {}, 0);
     }
   };
 
-  const songCount = playlist.songCount || playlist.songs?.length || 0;
+  const handleDragEnd = (event) => {
+    if (!isCustom) return;
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      const itemIds = (playlist.songs || []).map((s, idx) => `${s.id}-${idx}`);
+      const oldIndex = itemIds.indexOf(active.id);
+      const newIndex = itemIds.indexOf(over.id);
+      if (oldIndex !== -1 && newIndex !== -1) {
+        reorderPlaylistSongs(playlist.id, oldIndex, newIndex);
+      }
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      const res = await sharePlaylist({ ...playlist, songs: normalizedSongs });
+      if (res.method === "clipboard") {
+        addToast("Shareable playlist link copied!", "success");
+      }
+    } catch (err) {
+      addToast(`Could not share playlist: ${err.message}`, "error");
+    }
+  };
+
+  const handleOpenEdit = () => {
+    setEditName(cleanTitle(playlist.name));
+    setEditDesc(playlist.description || "");
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = (e) => {
+    e.preventDefault();
+    if (!editName.trim()) return;
+    renamePlaylist(playlist.id, editName, editDesc);
+    setIsEditing(false);
+  };
+
+  const handleSaveShared = () => {
+    const saved = createPlaylist(
+      playlist.name,
+      normalizedSongs,
+      playlist.description || ""
+    );
+    if (saved?.id) {
+      navigate(`/playlist/${saved.id}`, { replace: true });
+    }
+  };
+
+  const handleDelete = () => {
+    deletePlaylist(playlist.id);
+    navigate("/playlists", { replace: true });
+  };
+
+  const songCount = playlist.songCount ?? normalizedSongs.length;
+  const heroImage =
+    playlist.image ||
+    normalizedSongs[0]?.image ||
+    "https://placehold.co/300x300/1F1F22/FFFFFF?text=Playlist";
 
   return (
-    <div className="h-full w-full overflow-hidden bg-background relative">
-      {/* Background with Blur Effect */}
-      <div
-        className="absolute inset-0 blur-3xl opacity-30 pointer-events-none"
-        style={{
-          backgroundImage: `url(${playlist.image})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-background/90 to-background pointer-events-none" />
+    <div className="min-h-full w-full overflow-y-auto overflow-x-hidden bg-background relative pb-44 md:pb-28">
+      <div className="max-w-5xl mx-auto px-4 md:px-8 pt-2 space-y-6">
+        <MediaHeroHeader
+          image={heroImage}
+          alt={playlist.name}
+          eyebrow={
+            isCustom
+              ? "Custom Playlist"
+              : playlist.isMix
+              ? "Made For You"
+              : playlist.isShared
+              ? "Shared Playlist"
+              : "Playlist"
+          }
+          title={cleanTitle(playlist.name)}
+          description={playlist.description}
+          meta={<span>{songCount} song{songCount === 1 ? "" : "s"}</span>}
+          actions={
+            <>
+              <button
+                onClick={handlePlayAll}
+                disabled={normalizedSongs.length === 0}
+                className="flex items-center gap-2 bg-primary hover:opacity-90 disabled:opacity-40 text-on-primary px-6 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 cursor-pointer transition-transform hover:scale-105"
+                aria-label="Play playlist"
+              >
+                <MdPlayArrow size={22} />
+                Play
+              </button>
 
-      {/* Main Content - Full height scroll */}
-      <div className="h-full w-full overflow-y-auto overflow-x-hidden relative z-10">
-        {/* Hero Section */}
-        <div className="px-4 py-4 flex flex-col items-center mt-10">
+              <button
+                onClick={handleShufflePlay}
+                disabled={normalizedSongs.length === 0}
+                className="flex items-center gap-1.5 bg-tint hover:bg-tint-hover border border-line disabled:opacity-40 text-ink px-4 py-2.5 rounded-full text-xs md:text-sm font-semibold cursor-pointer transition-colors"
+              >
+                <MdShuffle size={17} />
+                Shuffle
+              </button>
 
-          <img
-            src={playlist.image}
-            alt={playlist.name}
-            className="w-32 h-32 sm:w-40 sm:h-40 md:w-48 md:h-48 rounded-lg shadow-xl object-cover"
-          />
+              <button
+                onClick={() => addMultipleToQueue(normalizedSongs, "playlist tracks")}
+                disabled={normalizedSongs.length === 0}
+                className="flex items-center gap-1.5 bg-tint hover:bg-tint-hover border border-line disabled:opacity-40 text-ink px-4 py-2.5 rounded-full text-xs md:text-sm font-semibold cursor-pointer transition-colors"
+              >
+                <MdQueueMusic size={17} />
+                Queue
+              </button>
 
-          <div className="mt-4 text-center w-full max-w-xs">
-            <p className="text-[11px] text-gray-400 uppercase tracking-wider">Playlist</p>
-            <h1
-              className="text-xl font-bold text-white mt-1 leading-tight"
-              style={{
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden'
-              }}
-            >
-              {cleanTitle(playlist.name)}
-            </h1>
-            <p className="text-sm text-gray-400 mt-1">{songCount} songs</p>
-          </div>
+              {playlist.isShared ? (
+                <button
+                  onClick={handleSaveShared}
+                  className="flex items-center gap-1.5 bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 px-4 py-2.5 rounded-full text-xs md:text-sm font-semibold cursor-pointer transition-colors"
+                >
+                  <MdLibraryAdd size={17} />
+                  Save to Library
+                </button>
+              ) : (
+                <button
+                  onClick={() => duplicatePlaylist(playlist)}
+                  className="flex items-center gap-1.5 bg-tint hover:bg-tint-hover border border-line text-ink px-4 py-2.5 rounded-full text-xs md:text-sm font-semibold cursor-pointer transition-colors"
+                  title="Duplicate to Your Library"
+                >
+                  <MdContentCopy size={16} />
+                  Duplicate
+                </button>
+              )}
 
-          {/* Action Buttons */}
-          <div className="flex items-center gap-3 mt-5">
-            <button
-              onClick={handleShufflePlay}
-              className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-full text-sm font-medium"
-            >
-              <MdShuffle size={18} />
-              Shuffle
-            </button>
-            <button
-              onClick={handlePlayAll}
-              className="flex items-center justify-center bg-primary hover:bg-primary/80 text-black w-12 h-12 rounded-full shadow-lg"
-            >
-              <MdPlayArrow size={28} />
-            </button>
-          </div>
-        </div>
+              <button
+                onClick={handleShare}
+                disabled={normalizedSongs.length === 0}
+                className="flex items-center gap-1.5 bg-tint hover:bg-tint-hover border border-line disabled:opacity-40 text-ink px-4 py-2.5 rounded-full text-xs md:text-sm font-semibold cursor-pointer transition-colors"
+                title="Share Playlist Link"
+              >
+                <MdShare size={16} />
+                Share
+              </button>
+
+              {isCustom && (
+                <>
+                  <button
+                    onClick={handleOpenEdit}
+                    className="p-2.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-ink cursor-pointer transition-colors"
+                    aria-label="Rename playlist"
+                    title="Edit name & description"
+                  >
+                    <MdEdit size={18} />
+                  </button>
+                  <button
+                    onClick={handleDelete}
+                    className="p-2.5 rounded-full bg-tint hover:bg-red-500/15 border border-line text-ink-muted hover:text-red-500 cursor-pointer transition-colors"
+                    aria-label="Delete playlist"
+                    title="Delete playlist"
+                  >
+                    <MdDeleteOutline size={18} />
+                  </button>
+                </>
+              )}
+            </>
+          }
+        />
+
+        {/* Rename Inline Editor */}
+        {isEditing && isCustom && (
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-md rb-panel border border-primary/40 rounded-2xl p-4 space-y-3 shadow-xl"
+          >
+            <input
+              type="text"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="Playlist name"
+              maxLength={60}
+              autoFocus
+              className="w-full bg-tint border border-line rounded-xl px-3.5 py-2 text-sm text-ink focus:outline-none focus:border-primary/50"
+            />
+            <input
+              type="text"
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              placeholder="Description (optional)"
+              maxLength={140}
+              className="w-full bg-tint border border-line rounded-xl px-3.5 py-2 text-sm text-ink focus:outline-none focus:border-primary/50"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-tint hover:bg-tint-hover text-xs font-semibold text-ink-muted cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!editName.trim()}
+                className="px-4 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer disabled:opacity-40"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Songs List */}
-        <div className="px-3 md:px-6 pb-32 mb-10 md:mb-0">
-          {playlist.songs?.map((song, index) => (
-            <div
-              key={song.id || index}
-              onClick={() => handlePlaySong(song)}
-              className="grid grid-cols-[44px_1fr_auto] gap-3 items-center p-2 rounded-lg hover:bg-white/5 active:bg-white/10 cursor-pointer"
+        <div className="content-auto">
+          {isCustom && normalizedSongs.length > 1 && (
+            <p className="text-[11px] text-ink-subtle mb-2 px-2">
+              Tip: Drag the handle on the left to reorder tracks.
+            </p>
+          )}
+
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={(playlist.songs || []).map((s, idx) => `${s.id}-${idx}`)}
+              strategy={verticalListSortingStrategy}
             >
-              {/* Album Art */}
-              <img
-                src={song.image?.[1]?.url || song.image?.[0]?.url}
-                alt={song.name}
-                className="w-11 h-11 rounded object-cover"
-                loading="lazy"
-              />
-
-              {/* Song Info - Using explicit overflow styles */}
-              <div className="min-w-0">
-                <p
-                  className="text-white text-sm font-medium"
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {cleanTitle(song.name)}
-                </p>
-                <p
-                  className="text-gray-400 text-xs"
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {song.artists?.all?.[0]?.name || song.artists?.primary?.[0]?.name || "Unknown"}
-                </p>
+              <div className="rb-card rounded-2xl divide-y divide-line overflow-hidden">
+                {playlist.songs?.map((song, index) => (
+                  <SortablePlaylistTrackRow
+                    key={`${song.id}-${index}`}
+                    song={song}
+                    index={index}
+                    isCustom={isCustom}
+                    isActive={currentSong?.id && String(currentSong.id) === String(song.id)}
+                    isPlaying={isPlaying}
+                    cleanTitle={cleanTitle}
+                    resolvedDuration={durationMap[String(song.id)]}
+                    onPlay={handlePlaySong}
+                    onRemove={(songId) => removeFromPlaylist(playlist.id, songId)}
+                    onOpenMenu={(s, rect) =>
+                      setMenuState({
+                        open: true,
+                        song: normalizeSong(s),
+                        rect,
+                      })
+                    }
+                  />
+                ))}
               </div>
-
-              {/* Duration */}
-              <span className="text-gray-500 text-xs tabular-nums">
-                {song.duration ? `${Math.floor(song.duration / 60)}:${(song.duration % 60).toString().padStart(2, '0')}` : ''}
-              </span>
-            </div>
-          ))}
+            </SortableContext>
+          </DndContext>
 
           {(!playlist.songs || playlist.songs.length === 0) && (
-            <div className="text-center py-12 text-gray-500">
-              No songs in this playlist
+            <div className="text-center py-12 text-ink-muted rb-card rounded-2xl">
+              No songs in this playlist yet. Use the &ldquo;⋮&rdquo; menu on any track to add songs here.
             </div>
           )}
         </div>
       </div>
+
+      <SongContextMenu
+        songData={menuState.song}
+        isOpen={menuState.open}
+        anchorRect={menuState.rect}
+        onClose={() => setMenuState({ open: false, song: null, rect: null })}
+      />
     </div>
   );
 };
