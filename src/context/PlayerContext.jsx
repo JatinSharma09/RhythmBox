@@ -429,15 +429,14 @@ export const PlayerProvider = ({ children }) => {
     const loadHomeData = async () => {
       try {
         setLoading(true);
-        const [fetchedSongs, fetchedPlaylists] = await Promise.all([
-          api.getTrendingSongs(),
-          api.getFeaturedPlaylists(),
-        ]);
+        const trendingPromise = api.getTrendingSongs();
+        const playlistsPromise = api.getFeaturedPlaylists();
 
+        const fetchedSongs = await trendingPromise;
         if (!isMounted) return;
 
         setSongs(fetchedSongs);
-        setHomePlaylists(fetchedPlaylists);
+        setLoading(false);
 
         // If no queue saved from previous session, initialize with trending
         setQueueState((prevQueue) => {
@@ -454,13 +453,15 @@ export const PlayerProvider = ({ children }) => {
           }
           return prevQueue;
         });
+
+        const fetchedPlaylists = await playlistsPromise;
+        if (isMounted) {
+          setHomePlaylists(fetchedPlaylists);
+        }
       } catch (err) {
         if (isMounted) {
           console.error("Failed to load home data:", err);
           setError("Failed to load music data. Please check your connection.");
-        }
-      } finally {
-        if (isMounted) {
           setLoading(false);
         }
       }
@@ -817,10 +818,12 @@ export const PlayerProvider = ({ children }) => {
         title: cleanTitle(currentSong.title),
         artist: currentSong.artist || "Unknown Artist",
         album: currentSong.album || "RhythmBox",
-        artwork: [
-          { src: currentSong.image || "/pwa-192x192.png", sizes: "96x96", type: "image/jpeg" },
-          { src: currentSong.image || "/pwa-512x512.png", sizes: "512x512", type: "image/jpeg" },
-        ],
+        artwork: currentSong.image
+          ? [
+              { src: currentSong.image, sizes: "96x96", type: "image/jpeg" },
+              { src: currentSong.image, sizes: "512x512", type: "image/jpeg" },
+            ]
+          : [{ src: "/favicon.svg", sizes: "any", type: "image/svg+xml" }],
       });
 
       navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";

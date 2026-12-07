@@ -95,7 +95,7 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
             <button
               type="button"
               onClick={handleArtistClick}
-              className="text-xs text-ink-muted hover:text-ink hover:underline truncate block max-w-full text-left cursor-pointer"
+              className="text-xs text-ink-muted hover:text-ink hover:underline truncate inline-flex items-center min-h-[24px] py-0.5 max-w-full text-left cursor-pointer"
             >
               {song.artist}
             </button>
@@ -187,7 +187,7 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
           <button
             type="button"
             onClick={handleArtistClick}
-            className="text-xs text-ink-muted truncate mt-0.5 hover:text-ink hover:underline transition-colors block max-w-full text-left cursor-pointer"
+            className="text-xs text-ink-muted truncate inline-flex items-center min-h-[24px] py-0.5 hover:text-ink hover:underline transition-colors max-w-full text-left cursor-pointer"
           >
             {song.artist}
           </button>

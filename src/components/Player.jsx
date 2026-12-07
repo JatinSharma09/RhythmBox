@@ -368,7 +368,7 @@ const Player = () => {
                   <button
                     type="button"
                     onClick={() => setIsFullScreen(true)}
-                    className="text-ink font-display font-semibold text-sm lg:text-base truncate cursor-pointer hover:underline decoration-primary text-left"
+                    className="text-ink font-display font-semibold text-sm lg:text-base truncate cursor-pointer hover:underline decoration-primary text-left min-h-[24px]"
                   >
                     {cleanTitle(currentSong?.title) || "No song playing"}
                   </button>
@@ -376,7 +376,7 @@ const Player = () => {
                 <button
                   type="button"
                   onClick={handleGoToArtist}
-                  className="text-ink-muted font-medium text-xs truncate hover:text-ink hover:underline transition-colors cursor-pointer block max-w-full text-left"
+                  className="text-ink-muted font-medium text-xs truncate hover:text-ink hover:underline transition-colors cursor-pointer inline-flex items-center min-h-[24px] py-0.5 max-w-full text-left"
                 >
                   {currentSong?.artist || "Select a song to start"}
                 </button>
