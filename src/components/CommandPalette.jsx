@@ -6,6 +6,7 @@ import { FaPlay } from "react-icons/fa6";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import api from "../services/apiClient";
 import { normalizeSong, extractImageUrl } from "../utils/songUtils";
+import SafeImage from "./SafeImage";
 
 const QUICK_ROUTES = [
   { label: "Home", path: "/" },
@@ -24,6 +25,7 @@ const CommandPalette = () => {
 
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [results, setResults] = useState({
     songs: [],
     albums: [],
@@ -31,12 +33,14 @@ const CommandPalette = () => {
   });
   const inputRef = useRef(null);
   const abortRef = useRef(null);
+  const itemRefs = useRef([]);
 
   useEffect(() => {
     if (isCommandOpen) {
       setTimeout(() => inputRef.current?.focus(), 30);
     } else {
       setQuery("");
+      setActiveIndex(0);
       setResults({ songs: [], albums: [], artists: [] });
     }
   }, [isCommandOpen]);
@@ -102,6 +106,52 @@ const CommandPalette = () => {
       .slice(0, 3);
   }, [favorites, query]);
 
+  const normalizedResultSongs = useMemo(
+    () => results.songs.map(normalizeSong).filter(Boolean),
+    [results.songs]
+  );
+
+  const actionableItems = useMemo(() => {
+    const items = [];
+    if (!query.trim()) {
+      QUICK_ROUTES.forEach((r) => {
+        items.push({ key: `route-${r.path}`, run: () => closeAndNavigate(r.path) });
+      });
+      localFavoriteMatches.forEach((song) => {
+        items.push({ key: `fav-${song.id}`, run: () => handlePlaySong(song) });
+      });
+    } else if (!loading) {
+      normalizedResultSongs.forEach((song) => {
+        items.push({ key: `song-${song.id}`, run: () => handlePlaySong(song) });
+      });
+      results.artists.forEach((artist) => {
+        items.push({
+          key: `art-${artist.id}`,
+          run: () => closeAndNavigate(`/artist/${artist.id}`, { artist }),
+        });
+      });
+      results.albums.forEach((album) => {
+        items.push({
+          key: `alb-${album.id}`,
+          run: () => closeAndNavigate(`/album/${album.id}`, { album }),
+        });
+      });
+      localPlaylistMatches.forEach((pl) => {
+        items.push({ key: `pl-${pl.id}`, run: () => closeAndNavigate(`/playlist/${pl.id}`) });
+      });
+    }
+    return items;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, loading, localFavoriteMatches, normalizedResultSongs, results.artists, results.albums, localPlaylistMatches]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, loading, results]);
+
+  useEffect(() => {
+    itemRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
   const closeAndNavigate = (path, state) => {
     setIsCommandOpen(false);
     navigate(path, state ? { state } : undefined);
@@ -145,8 +195,18 @@ const CommandPalette = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && results.songs[0]) {
-                    handlePlaySong(results.songs[0]);
+                  if (e.key === "ArrowDown" && actionableItems.length > 0) {
+                    e.preventDefault();
+                    setActiveIndex((prev) => (prev + 1) % actionableItems.length);
+                  } else if (e.key === "ArrowUp" && actionableItems.length > 0) {
+                    e.preventDefault();
+                    setActiveIndex((prev) => (prev - 1 + actionableItems.length) % actionableItems.length);
+                  } else if (e.key === "Enter") {
+                    const targetItem = actionableItems[activeIndex] || actionableItems[0];
+                    if (targetItem) {
+                      e.preventDefault();
+                      targetItem.run();
+                    }
                   }
                 }}
                 placeholder="Search songs, artists, albums, or jump anywhere..."
@@ -175,17 +235,29 @@ const CommandPalette = () => {
                       Jump To
                     </p>
                     <div className="flex flex-wrap gap-2 px-1">
-                      {QUICK_ROUTES.map((r) => (
-                        <button
-                          key={r.path}
-                          type="button"
-                          onClick={() => closeAndNavigate(r.path)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink transition-colors cursor-pointer"
-                        >
-                          <span>{r.label}</span>
-                          <FiArrowRight size={12} className="text-ink-subtle" />
-                        </button>
-                      ))}
+                      {QUICK_ROUTES.map((r, routeIdx) => {
+                        const isSelected = activeIndex === routeIdx;
+                        return (
+                          <button
+                            key={r.path}
+                            ref={(el) => {
+                              itemRefs.current[routeIdx] = el;
+                            }}
+                            type="button"
+                            aria-selected={isSelected}
+                            onMouseEnter={() => setActiveIndex(routeIdx)}
+                            onClick={() => closeAndNavigate(r.path)}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold text-ink transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-tint-hover border-primary/50 ring-1 ring-primary/40"
+                                : "bg-tint hover:bg-tint-hover border-line"
+                            }`}
+                          >
+                            <span>{r.label}</span>
+                            <FiArrowRight size={12} className="text-ink-subtle" />
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -194,27 +266,40 @@ const CommandPalette = () => {
                       <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
                         Quick Play Favorites
                       </p>
-                      {localFavoriteMatches.map((song) => (
-                        <button
-                          key={`cmd-fav-${song.id}`}
-                          type="button"
-                          onClick={() => handlePlaySong(song)}
-                          className="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-tint transition-colors text-left cursor-pointer group"
-                        >
-                          <img
-                            src={song.image}
-                            alt={cleanTitle(song.title)}
-                            className="w-10 h-10 rounded-xl object-cover bg-tint flex-shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-ink truncate group-hover:text-primary transition-colors">
-                              {cleanTitle(song.title)}
-                            </p>
-                            <p className="text-xs text-ink-muted truncate">{song.artist}</p>
-                          </div>
-                          <FaPlay size={12} className="text-primary opacity-0 group-hover:opacity-100 mr-2" />
-                        </button>
-                      ))}
+                      {localFavoriteMatches.map((song, favIdx) => {
+                        const flatIdx = QUICK_ROUTES.length + favIdx;
+                        const isSelected = activeIndex === flatIdx;
+                        return (
+                          <button
+                            key={`cmd-fav-${song.id}`}
+                            ref={(el) => {
+                              itemRefs.current[flatIdx] = el;
+                            }}
+                            type="button"
+                            aria-selected={isSelected}
+                            onMouseEnter={() => setActiveIndex(flatIdx)}
+                            onClick={() => handlePlaySong(song)}
+                            className={`w-full flex items-center gap-3 p-2 rounded-2xl transition-colors text-left cursor-pointer group ${
+                              isSelected ? "bg-tint-hover ring-1 ring-primary/40" : "hover:bg-tint"
+                            }`}
+                          >
+                            <SafeImage
+                              src={song.image}
+                              alt={cleanTitle(song.title)}
+                              width={40}
+                              height={40}
+                              className="w-10 h-10 rounded-xl object-cover bg-tint flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-ink truncate group-hover:text-primary transition-colors">
+                                {cleanTitle(song.title)}
+                              </p>
+                              <p className="text-xs text-ink-muted truncate">{song.artist}</p>
+                            </div>
+                            <FaPlay size={12} className={`text-primary mr-2 ${isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </>
@@ -224,24 +309,32 @@ const CommandPalette = () => {
                 </div>
               ) : (
                 <div className="space-y-5">
-                  {results.songs.length > 0 && (
+                  {normalizedResultSongs.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-ink-subtle flex items-center gap-1.5">
                         <FiMusic size={12} className="text-primary" /> Tracks
                       </p>
-                      {results.songs.map((item) => {
-                        const song = normalizeSong(item);
-                        if (!song) return null;
+                      {normalizedResultSongs.map((song, idx) => {
+                        const isSelected = activeIndex === idx;
                         return (
                           <button
                             key={`cmd-song-${song.id}`}
+                            ref={(el) => {
+                              itemRefs.current[idx] = el;
+                            }}
                             type="button"
+                            aria-selected={isSelected}
+                            onMouseEnter={() => setActiveIndex(idx)}
                             onClick={() => handlePlaySong(song)}
-                            className="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-tint transition-colors text-left cursor-pointer group"
+                            className={`w-full flex items-center gap-3 p-2 rounded-2xl transition-colors text-left cursor-pointer group ${
+                              isSelected ? "bg-tint-hover ring-1 ring-primary/40" : "hover:bg-tint"
+                            }`}
                           >
-                            <img
+                            <SafeImage
                               src={song.image}
                               alt={cleanTitle(song.title)}
+                              width={40}
+                              height={40}
                               className="w-10 h-10 rounded-xl object-cover bg-tint flex-shrink-0"
                             />
                             <div className="flex-1 min-w-0">
@@ -250,7 +343,7 @@ const CommandPalette = () => {
                               </p>
                               <p className="text-xs text-ink-muted truncate">{song.artist}</p>
                             </div>
-                            <span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span className={`w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center transition-opacity ${isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
                               <FaPlay size={11} className="ml-0.5" />
                             </span>
                           </button>
@@ -265,25 +358,40 @@ const CommandPalette = () => {
                         <FiUser size={12} /> Artists
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {results.artists.map((artist) => (
-                          <button
-                            key={`cmd-art-${artist.id}`}
-                            type="button"
-                            onClick={() =>
-                              closeAndNavigate(`/artist/${artist.id}`, { artist })
-                            }
-                            className="flex items-center gap-2.5 p-2 rounded-2xl bg-tint/60 hover:bg-tint-hover border border-line text-left transition-colors cursor-pointer"
-                          >
-                            <img
-                              src={extractImageUrl(artist)}
-                              alt={artist.name || artist.title}
-                              className="w-9 h-9 rounded-full object-cover flex-shrink-0 bg-tint"
-                            />
-                            <span className="text-xs font-semibold text-ink truncate">
-                              {cleanTitle(artist.name || artist.title)}
-                            </span>
-                          </button>
-                        ))}
+                        {results.artists.map((artist, artIdx) => {
+                          const flatIdx = normalizedResultSongs.length + artIdx;
+                          const isSelected = activeIndex === flatIdx;
+                          return (
+                            <button
+                              key={`cmd-art-${artist.id}`}
+                              ref={(el) => {
+                                itemRefs.current[flatIdx] = el;
+                              }}
+                              type="button"
+                              aria-selected={isSelected}
+                              onMouseEnter={() => setActiveIndex(flatIdx)}
+                              onClick={() =>
+                                closeAndNavigate(`/artist/${artist.id}`, { artist })
+                              }
+                              className={`flex items-center gap-2.5 p-2 rounded-2xl border text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? "bg-tint-hover border-primary/50 ring-1 ring-primary/40"
+                                  : "bg-tint/60 hover:bg-tint-hover border-line"
+                              }`}
+                            >
+                              <SafeImage
+                                src={extractImageUrl(artist)}
+                                alt={artist.name || artist.title}
+                                width={36}
+                                height={36}
+                                className="w-9 h-9 rounded-full object-cover flex-shrink-0 bg-tint"
+                              />
+                              <span className="text-xs font-semibold text-ink truncate">
+                                {cleanTitle(artist.name || artist.title)}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -294,25 +402,41 @@ const CommandPalette = () => {
                         <FiDisc size={12} /> Albums
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {results.albums.map((album) => (
-                          <button
-                            key={`cmd-alb-${album.id}`}
-                            type="button"
-                            onClick={() =>
-                              closeAndNavigate(`/album/${album.id}`, { album })
-                            }
-                            className="flex items-center gap-2.5 p-2 rounded-2xl bg-tint/60 hover:bg-tint-hover border border-line text-left transition-colors cursor-pointer"
-                          >
-                            <img
-                              src={extractImageUrl(album)}
-                              alt={album.name || album.title}
-                              className="w-9 h-9 rounded-lg object-cover flex-shrink-0 bg-tint"
-                            />
-                            <span className="text-xs font-semibold text-ink truncate">
-                              {cleanTitle(album.name || album.title)}
-                            </span>
-                          </button>
-                        ))}
+                        {results.albums.map((album, albIdx) => {
+                          const flatIdx =
+                            normalizedResultSongs.length + results.artists.length + albIdx;
+                          const isSelected = activeIndex === flatIdx;
+                          return (
+                            <button
+                              key={`cmd-alb-${album.id}`}
+                              ref={(el) => {
+                                itemRefs.current[flatIdx] = el;
+                              }}
+                              type="button"
+                              aria-selected={isSelected}
+                              onMouseEnter={() => setActiveIndex(flatIdx)}
+                              onClick={() =>
+                                closeAndNavigate(`/album/${album.id}`, { album })
+                              }
+                              className={`flex items-center gap-2.5 p-2 rounded-2xl border text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? "bg-tint-hover border-primary/50 ring-1 ring-primary/40"
+                                  : "bg-tint/60 hover:bg-tint-hover border-line"
+                              }`}
+                            >
+                              <SafeImage
+                                src={extractImageUrl(album)}
+                                alt={album.name || album.title}
+                                width={36}
+                                height={36}
+                                className="w-9 h-9 rounded-lg object-cover flex-shrink-0 bg-tint"
+                              />
+                              <span className="text-xs font-semibold text-ink truncate">
+                                {cleanTitle(album.name || album.title)}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -323,16 +447,33 @@ const CommandPalette = () => {
                         Your Playlists
                       </p>
                       <div className="flex flex-wrap gap-2 px-1">
-                        {localPlaylistMatches.map((pl) => (
-                          <button
-                            key={`cmd-pl-${pl.id}`}
-                            type="button"
-                            onClick={() => closeAndNavigate(`/playlist/${pl.id}`)}
-                            className="px-3 py-1.5 rounded-xl bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink cursor-pointer"
-                          >
-                            {pl.name}
-                          </button>
-                        ))}
+                        {localPlaylistMatches.map((pl, plIdx) => {
+                          const flatIdx =
+                            normalizedResultSongs.length +
+                            results.artists.length +
+                            results.albums.length +
+                            plIdx;
+                          const isSelected = activeIndex === flatIdx;
+                          return (
+                            <button
+                              key={`cmd-pl-${pl.id}`}
+                              ref={(el) => {
+                                itemRefs.current[flatIdx] = el;
+                              }}
+                              type="button"
+                              aria-selected={isSelected}
+                              onMouseEnter={() => setActiveIndex(flatIdx)}
+                              onClick={() => closeAndNavigate(`/playlist/${pl.id}`)}
+                              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold text-ink cursor-pointer ${
+                                isSelected
+                                  ? "bg-tint-hover border-primary/50 ring-1 ring-primary/40"
+                                  : "bg-tint hover:bg-tint-hover border-line"
+                              }`}
+                            >
+                              {pl.name}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

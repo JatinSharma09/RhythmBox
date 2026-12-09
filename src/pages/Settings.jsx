@@ -20,12 +20,13 @@ import {
   FiChevronLeft,
   FiChevronRight,
 } from "react-icons/fi";
-import { settingsManager } from "../services/settingsManager";
+import { settingsManager, BG_VISUALIZER_OPTIONS } from "../services/settingsManager";
 import { sleepTimer } from "../services/sleepTimer";
 import offlineDownloads from "../services/offlineDownloads";
 import { useToast } from "../context/ToastContext";
 import { AVAILABLE_PROVIDERS } from "../services/lyricsProviders";
 import { AUDIO_QUALITIES } from "../utils/songUtils";
+import { getInteractiveProps } from "../utils/a11y";
 import {
   THEME_OPTIONS,
   SURFACE_STYLES,
@@ -98,7 +99,8 @@ const Settings = () => {
     } else if (key === "lyricsFontSize") {
       message = `Lyrics text size set to ${value}`;
     } else if (key === "bgVisualizer") {
-      message = value === "minimal-dark" ? "Minimal dark background active" : "Apple Music fluid mesh active";
+      const preset = BG_VISUALIZER_OPTIONS.find((opt) => opt.id === value);
+      message = preset ? `${preset.label} active` : "Background mode updated";
     } else if (key === "volumeNormalization") {
       message = value ? "Volume normalization enabled" : "Volume normalization disabled";
     } else if (key === "autoplay") {
@@ -762,45 +764,40 @@ const Settings = () => {
                       Fullscreen Player Background
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div
-                        onClick={() => handleSettingChange("bgVisualizer", "apple-music")}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${settings.bgVisualizer === "apple-music"
-                          ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
-                          : "rb-card text-ink-muted hover:text-ink"
-                          }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-sm text-ink">
-                            Apple Music Fluid Mesh
-                          </span>
-                          {settings.bgVisualizer === "apple-music" && (
-                            <FiCheck size={16} className="text-primary" />
-                          )}
-                        </div>
-                        <p className="text-xs text-ink-muted mt-1">
-                          Dynamic multi-orb fluid gradient animated by album artwork.
-                        </p>
-                      </div>
-
-                      <div
-                        onClick={() => handleSettingChange("bgVisualizer", "minimal-dark")}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${settings.bgVisualizer === "minimal-dark"
-                          ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
-                          : "rb-card text-ink-muted hover:text-ink"
-                          }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-sm text-ink">
-                            Minimal Dark Glass
-                          </span>
-                          {settings.bgVisualizer === "minimal-dark" && (
-                            <FiCheck size={16} className="text-primary" />
-                          )}
-                        </div>
-                        <p className="text-xs text-ink-muted mt-1">
-                          Subtle dark backdrop. Maximum battery saving and zero GPU overhead.
-                        </p>
-                      </div>
+                      {BG_VISUALIZER_OPTIONS.map((opt) => {
+                        const isActive = settings.bgVisualizer === opt.id;
+                        return (
+                          <div
+                            key={opt.id}
+                            {...getInteractiveProps(() =>
+                              handleSettingChange("bgVisualizer", opt.id)
+                            )}
+                            aria-pressed={isActive}
+                            className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                              isActive
+                                ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
+                                : "rb-card text-ink-muted hover:text-ink"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-sm text-ink">
+                                {opt.label}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-tint border border-line text-ink-muted">
+                                  {opt.badge}
+                                </span>
+                                {isActive && (
+                                  <FiCheck size={16} className="text-primary" />
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-xs text-ink-muted mt-1.5">
+                              {opt.description}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

@@ -36,15 +36,39 @@ export const MOOD_FILTERS = [
   },
 ];
 
+function isAlreadyNormalizedSong(item) {
+  return (
+    item &&
+    typeof item === "object" &&
+    typeof item.id === "string" &&
+    typeof item.title === "string" &&
+    typeof item.artist === "string" &&
+    typeof item.album === "string" &&
+    typeof item.image === "string" &&
+    typeof item.url === "string" &&
+    typeof item.downloadUrl === "string" &&
+    typeof item.duration === "number" &&
+    !item.name &&
+    !Array.isArray(item.artists?.primary)
+  );
+}
+
 function dedupeSongs(rawList) {
   const seen = new Map();
   for (const item of rawList || []) {
-    const norm = normalizeSong(item);
+    const norm = isAlreadyNormalizedSong(item) ? item : normalizeSong(item);
     if (norm && norm.id && norm.url && !norm.url.includes("jiosaavn.com/song")) {
       const existing = seen.get(norm.id);
       if (!existing) {
         seen.set(norm.id, norm);
-      } else {
+      } else if (
+        !(existing.duration > 0) ||
+        !existing.artistId ||
+        !existing.albumId ||
+        !existing.downloadUrl ||
+        !existing.album ||
+        existing.album === "RhythmBox"
+      ) {
         // Enrich missing metadata (duration, artistId, albumId, downloadUrl) from later occurrences
         seen.set(norm.id, {
           ...existing,

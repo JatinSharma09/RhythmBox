@@ -30,6 +30,50 @@ const STORAGE_KEYS = {
   ACCENT_COLOR: "rhythmbox_accent_color",
 };
 
+export const BG_VISUALIZER_OPTIONS = [
+  {
+    id: "static-ambient",
+    label: "Static Ambient Mesh",
+    shortLabel: "Static Ambient",
+    badge: "Default • 0% GPU",
+    description: "Single-layer cover color glow that crossfades on track change.",
+  },
+  {
+    id: "artwork-wash",
+    label: "Artwork Wash (96px)",
+    shortLabel: "Artwork Wash",
+    badge: "Ultra-Low GPU",
+    description: "One-time 96px offscreen cover blur + gentle single-layer drift.",
+  },
+  {
+    id: "micro-lava",
+    label: "Micro-Lava (15fps)",
+    shortLabel: "Micro-Lava",
+    badge: "15fps Canvas",
+    description: "128px upscaled organic swirling mesh capped at 15fps.",
+  },
+  {
+    id: "apple-music",
+    label: "Fluid Mesh (CSS)",
+    shortLabel: "Fluid Mesh",
+    badge: "CSS Orbs",
+    description: "Multi-orb radial gradients animated via GPU transforms.",
+  },
+  {
+    id: "minimal-dark",
+    label: "Minimal Dark Glass",
+    shortLabel: "Minimal Dark",
+    badge: "Zero Overhead",
+    description: "Pure obsidian backdrop for maximum battery saving.",
+  },
+];
+
+const VALID_BG_MODES = new Set(BG_VISUALIZER_OPTIONS.map((o) => o.id));
+
+export function normalizeBgVisualizer(value) {
+  return VALID_BG_MODES.has(value) ? value : "static-ambient";
+}
+
 export const FONT_SIZE_TO_SCALE = {
   compact: 0.85,
   normal: 1.0,
@@ -52,7 +96,7 @@ const DEFAULT_SETTINGS = {
   karaokeHighlight: true, // boolean
   lyricsFontSize: "normal", // 'compact' | 'normal' | 'large' | 'extra-large'
   lyricsScale: 1.0, // float
-  bgVisualizer: "apple-music", // 'apple-music' | 'minimal-dark'
+  bgVisualizer: "static-ambient", // 'static-ambient' | 'artwork-wash' | 'micro-lava' | 'apple-music' | 'minimal-dark'
   autoplay: true, // boolean
   volumeNormalization: false, // boolean
   queuePersistence: true, // boolean
@@ -89,7 +133,9 @@ class SettingsManager {
       }
       const lyricsScale = savedScale ? parseFloat(savedScale) : (FONT_SIZE_TO_SCALE[lyricsFontSize] || 1.0);
 
-      const bgVisualizer = localStorage.getItem(STORAGE_KEYS.BG_VISUALIZER) || DEFAULT_SETTINGS.bgVisualizer;
+      const bgVisualizer = normalizeBgVisualizer(
+        localStorage.getItem(STORAGE_KEYS.BG_VISUALIZER) || DEFAULT_SETTINGS.bgVisualizer
+      );
       const autoplay = localStorage.getItem(STORAGE_KEYS.AUTOPLAY) !== null
         ? localStorage.getItem(STORAGE_KEYS.AUTOPLAY) === "true"
         : DEFAULT_SETTINGS.autoplay;
@@ -170,7 +216,7 @@ class SettingsManager {
           break;
         }
         case "bgVisualizer":
-          localStorage.setItem(STORAGE_KEYS.BG_VISUALIZER, String(value));
+          localStorage.setItem(STORAGE_KEYS.BG_VISUALIZER, normalizeBgVisualizer(value));
           break;
         case "autoplay":
           localStorage.setItem(STORAGE_KEYS.AUTOPLAY, String(Boolean(value)));

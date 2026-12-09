@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useContext,
 } from "react";
-import api from "../services/apiClient";
+import api, { FEATURED_PLAYLIST_NAMES } from "../services/apiClient";
 import audioEngine from "../services/audioEngine";
 import { AudioPlaybackStateContext } from "./AudioPlaybackStateContext";
 import { useToast } from "./ToastContext";
@@ -95,10 +95,6 @@ export const PlayerProvider = ({ children }) => {
       url: "",
     };
   });
-
-  // Audio Playback Time State (for components using AudioPlaybackStateContext)
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
 
   // Home Page Data State
   const [songs, setSongs] = useState([]);
@@ -191,25 +187,13 @@ export const PlayerProvider = ({ children }) => {
     audioEngine.setPlaybackRate(playbackSpeed);
   }, [volume, crossfadeEnabled, playbackSpeed]);
 
-  // Subscribe to audioEngine time updates (throttled to 4Hz for React state, while audioEngine itself handles precise playback)
+  // Subscribe only to play/pause state changes; 60fps time ticks live directly in audioEngine.subscribeTime consumers
   useEffect(() => {
-    let lastUpdate = 0;
-    const unsubscribe = audioEngine.subscribeTime(({ currentTime: time, duration: dur }) => {
-      const now = Date.now();
-      // Throttle React state updates to ~250ms to prevent high-frequency re-renders
-      if (now - lastUpdate > 250 || time === 0) {
-        lastUpdate = now;
-        setCurrentTime(time);
-        setDuration(dur);
-      }
-    });
-
     const unsubscribeState = audioEngine.subscribeState(({ isPlaying: enginePlaying }) => {
       setIsPlaying(enginePlaying);
     });
 
     return () => {
-      unsubscribe();
       unsubscribeState();
     };
   }, []);
@@ -426,40 +410,110 @@ export const PlayerProvider = ({ children }) => {
   useEffect(() => {
     let isMounted = true;
 
-    const loadHomeData = async () => {
+    let idleHandle = null;
+    let isTimeoutFallback = false;
+
+    const persistHomeSnapshot = (snapshotSongs, snapshotPlaylists) => {
       try {
-        setLoading(true);
+        localStorage.setItem(
+          "rhythmbox_home_snapshot",
+          JSON.stringify({
+            songs: (snapshotSongs || []).slice(0, 24),
+            playlists: snapshotPlaylists || [],
+            updatedAt: Date.now(),
+          })
+        );
+      } catch (_e) {
+        // Ignore quota errors
+      }
+    };
+
+    const seedQueueFromSongs = (songList) => {
+      setQueueState((prevQueue) => {
+        if (prevQueue.length === 0 && songList.length > 0) {
+          const normalizedTrending = songList.map(normalizeSong).filter((s) => s && s.url);
+          setCurrentSong((prevSong) => {
+            if (!prevSong?.id && normalizedTrending.length > 0) {
+              return normalizedTrending[0];
+            }
+            return prevSong;
+          });
+          setCurrentSongIndex(0);
+          return normalizedTrending;
+        }
+        return prevQueue;
+      });
+    };
+
+    const loadHomeData = async () => {
+      let hasSnapshot = false;
+      try {
+        const rawSnapshot = localStorage.getItem("rhythmbox_home_snapshot");
+        if (rawSnapshot) {
+          const parsed = JSON.parse(rawSnapshot);
+          if (Array.isArray(parsed?.songs) && parsed.songs.length > 0) {
+            hasSnapshot = true;
+            setSongs(parsed.songs);
+            if (Array.isArray(parsed.playlists)) {
+              setHomePlaylists(parsed.playlists);
+            }
+            setLoading(false);
+            seedQueueFromSongs(parsed.songs);
+          }
+        }
+      } catch (_e) {
+        // Ignore invalid snapshot
+      }
+
+      try {
+        if (!hasSnapshot) {
+          setLoading(true);
+        }
+
+        const primaryNames = FEATURED_PLAYLIST_NAMES.slice(0, 4);
+        const secondaryNames = FEATURED_PLAYLIST_NAMES.slice(4);
+
         const trendingPromise = api.getTrendingSongs();
-        const playlistsPromise = api.getFeaturedPlaylists();
+        const initialPlaylistsPromise = api.getFeaturedPlaylists(primaryNames, { limit: 20 });
 
         const fetchedSongs = await trendingPromise;
         if (!isMounted) return;
 
         setSongs(fetchedSongs);
         setLoading(false);
+        seedQueueFromSongs(fetchedSongs);
 
-        // If no queue saved from previous session, initialize with trending
-        setQueueState((prevQueue) => {
-          if (prevQueue.length === 0 && fetchedSongs.length > 0) {
-            const normalizedTrending = fetchedSongs.map(normalizeSong).filter((s) => s && s.url);
-            setCurrentSong((prevSong) => {
-              if (!prevSong?.id && normalizedTrending.length > 0) {
-                return normalizedTrending[0];
-              }
-              return prevSong;
+        const initialPlaylists = await initialPlaylistsPromise;
+        if (!isMounted) return;
+
+        setHomePlaylists(initialPlaylists);
+        persistHomeSnapshot(fetchedSongs, initialPlaylists);
+
+        if (secondaryNames.length > 0) {
+          const fetchRemaining = async () => {
+            if (!isMounted) return;
+            const extraPlaylists = await api.getFeaturedPlaylists(secondaryNames, { limit: 30 });
+            if (!isMounted || !extraPlaylists?.length) return;
+            setHomePlaylists((prev) => {
+              const merged = Array.from(
+                new Map([...prev, ...extraPlaylists].map((p) => [p.id, p])).values()
+              );
+              persistHomeSnapshot(fetchedSongs, merged);
+              return merged;
             });
-            setCurrentSongIndex(0);
-            return normalizedTrending;
-          }
-          return prevQueue;
-        });
+          };
 
-        const fetchedPlaylists = await playlistsPromise;
-        if (isMounted) {
-          setHomePlaylists(fetchedPlaylists);
+          if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+            idleHandle = window.requestIdleCallback(() => {
+              fetchRemaining();
+            }, { timeout: 2500 });
+          } else {
+            isTimeoutFallback = true;
+            idleHandle = setTimeout(fetchRemaining, 1500);
+          }
         }
       } catch (err) {
-        if (isMounted) {
+        if (isMounted && !hasSnapshot) {
           console.error("Failed to load home data:", err);
           setError("Failed to load music data. Please check your connection.");
           setLoading(false);
@@ -471,6 +525,13 @@ export const PlayerProvider = ({ children }) => {
 
     return () => {
       isMounted = false;
+      if (idleHandle !== null) {
+        if (!isTimeoutFallback && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
+          window.cancelIdleCallback(idleHandle);
+        } else {
+          clearTimeout(idleHandle);
+        }
+      }
     };
   }, []);
 
@@ -1083,9 +1144,9 @@ export const PlayerProvider = ({ children }) => {
   }), [stateValue, dispatchValue]);
 
   const playbackStateValue = useMemo(() => ({
-    currentTime,
-    duration,
-  }), [currentTime, duration]);
+    currentTime: 0,
+    duration: 0,
+  }), []);
 
   return (
     <PlayerStateContext.Provider value={stateValue}>

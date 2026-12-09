@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import api from "./apiClient";
+import api, { FEATURED_PLAYLIST_NAMES } from "./apiClient";
 
 describe("apiClient", () => {
   const originalFetch = globalThis.fetch;
@@ -69,5 +69,47 @@ describe("apiClient", () => {
 
     await expect(api.searchAll("arijit", controller.signal)).rejects.toThrow();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("supports subset names and custom limit in getFeaturedPlaylists", async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: {
+            playlists: {
+              results: [
+                {
+                  id: "pl-1",
+                  name: "Monsoon",
+                  url: "https://www.jiosaavn.com/featured/monsoon/123",
+                  image: [{ url: "a" }, { url: "b" }, { url: "c" }],
+                },
+              ],
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: {
+            id: "pl-1",
+            name: "Monsoon",
+            songs: [{ id: "s1" }],
+            songCount: 1,
+          },
+        }),
+      });
+    globalThis.fetch = fetchSpy;
+
+    expect(FEATURED_PLAYLIST_NAMES.length).toBeGreaterThanOrEqual(4);
+    const playlists = await api.getFeaturedPlaylists(FEATURED_PLAYLIST_NAMES.slice(1, 2), { limit: 20 });
+
+    expect(playlists).toHaveLength(1);
+    expect(playlists[0].id).toBe("pl-1");
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy.mock.calls[1][0]).toContain("limit=20");
   });
 });

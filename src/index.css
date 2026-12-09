@@ -103,8 +103,8 @@
 
 [data-surface="liquid"] .rb-panel {
   background: var(--rb-glass-panel);
-  backdrop-filter: blur(var(--rb-blur)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--rb-blur)) saturate(180%);
+  backdrop-filter: blur(var(--rb-blur)) saturate(180%);
   border-color: var(--rb-line-strong);
   box-shadow: inset 0 1px 0 var(--rb-specular);
 }
@@ -117,8 +117,8 @@
 
 [data-surface="liquid"] .rb-dock {
   background: var(--rb-glass-dock);
-  backdrop-filter: blur(var(--rb-blur)) saturate(190%);
   -webkit-backdrop-filter: blur(var(--rb-blur)) saturate(190%);
+  backdrop-filter: blur(var(--rb-blur)) saturate(190%);
   border: 1px solid var(--rb-line-strong);
   box-shadow: inset 0 1px 0 var(--rb-specular), var(--rb-dock-shadow);
 }
@@ -134,8 +134,8 @@
 
 [data-surface="liquid"] .rb-card {
   background: var(--rb-glass-card);
-  backdrop-filter: blur(calc(var(--rb-blur) * 0.7)) saturate(160%);
   -webkit-backdrop-filter: blur(calc(var(--rb-blur) * 0.7)) saturate(160%);
+  backdrop-filter: blur(calc(var(--rb-blur) * 0.7)) saturate(160%);
   border: 1px solid var(--rb-line-strong);
   box-shadow: inset 0 1px 0 var(--rb-specular);
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -163,6 +163,21 @@
 @keyframes rbEq3 {
   0%, 100% { transform: scaleY(0.5); }
   55% { transform: scaleY(0.95); }
+}
+
+@keyframes rbFluidOrb1 {
+  0%, 100% { transform: translate3d(-6%, -6%, 0) scale(1); }
+  50% { transform: translate3d(8%, 10%, 0) scale(1.12); }
+}
+
+@keyframes rbFluidOrb2 {
+  0%, 100% { transform: translate3d(8%, -8%, 0) scale(1.06); }
+  50% { transform: translate3d(-10%, 8%, 0) scale(0.94); }
+}
+
+@keyframes rbFluidOrb3 {
+  0%, 100% { transform: translate3d(4%, 10%, 0) scale(0.96); }
+  50% { transform: translate3d(-8%, -10%, 0) scale(1.1); }
 }
 
 @layer base {

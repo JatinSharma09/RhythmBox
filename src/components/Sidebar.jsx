@@ -17,6 +17,7 @@ import { usePlayerState } from "../context/PlayerContext";
 import { settingsManager } from "../services/settingsManager";
 import { getNextThemeInCycle, THEME_OPTIONS } from "../utils/theme";
 import { useToast } from "../context/ToastContext";
+import SafeImage from "./SafeImage";
 
 const Sidebar = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -176,9 +177,11 @@ const Sidebar = () => {
                           : "text-ink-muted hover:text-ink hover:bg-tint"
                       }`}
                     >
-                      <img
+                      <SafeImage
                         src={thumb}
                         alt=""
+                        width={28}
+                        height={28}
                         className="w-7 h-7 rounded-lg object-cover bg-tint flex-shrink-0"
                         loading="lazy"
                       />
