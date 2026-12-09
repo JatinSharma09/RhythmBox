@@ -1,16 +1,17 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LazyMotion, domAnimation } from "framer-motion";
-import { PlayerProvider } from "./context/PlayerContext";
+import { PlayerProvider, usePlayerState } from "./context/PlayerContext";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import Player from "./components/Player";
-import CommandPalette from "./components/CommandPalette";
 import PageSkeletonFallback from "./components/PageSkeletonFallback";
 import ReloadPrompt from "./components/ReloadPrompt";
-import ShortcutsModal from "./components/ShortcutsModal";
 import DocumentTitleManager from "./components/DocumentTitleManager";
 import ThemeManager from "./components/ThemeManager";
+
+const CommandPalette = lazy(() => import("./components/CommandPalette"));
+const ShortcutsModal = lazy(() => import("./components/ShortcutsModal"));
 
 const Home = lazy(() => import("./pages/Home"));
 const Explore = lazy(() => import("./pages/Explore"));
@@ -23,6 +24,27 @@ const AlbumDetail = lazy(() => import("./pages/AlbumDetail"));
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+
+const OverlayModals = () => {
+  const { isCommandOpen, isShortcutsOpen } = usePlayerState();
+  const [commandMounted, setCommandMounted] = useState(false);
+  const [shortcutsMounted, setShortcutsMounted] = useState(false);
+
+  useEffect(() => {
+    if (isCommandOpen) setCommandMounted(true);
+  }, [isCommandOpen]);
+
+  useEffect(() => {
+    if (isShortcutsOpen) setShortcutsMounted(true);
+  }, [isShortcutsOpen]);
+
+  return (
+    <Suspense fallback={null}>
+      {commandMounted && <CommandPalette />}
+      {shortcutsMounted && <ShortcutsModal />}
+    </Suspense>
+  );
+};
 
 const App = () => {
   return (
@@ -72,8 +94,7 @@ const App = () => {
 
             {/* Overlays & Headless Sync */}
             <ThemeManager />
-            <CommandPalette />
-            <ShortcutsModal />
+            <OverlayModals />
             <DocumentTitleManager />
           </div>
         </BrowserRouter>

@@ -228,21 +228,8 @@ export const api = {
   /**
    * Fetch Playlists in Parallel with Caching
    */
-  async getFeaturedPlaylists(names = []) {
-    const playlistNames = names.length > 0 ? names : [
-      'most-searched-songs-hindi',
-      'monsoon',
-      'Top 50',
-      'viralnation',
-      'taaza-tunes',
-      'badshah',
-      'lets-play-arijit-singh-hindi',
-      'bhojpuri hits',
-      'bhakti',
-      'indie pop',
-      '90s',
-      '80s'
-    ];
+  async getFeaturedPlaylists(names = [], { limit = 50 } = {}) {
+    const playlistNames = names.length > 0 ? names : FEATURED_PLAYLIST_NAMES;
 
     // Parallel fetch with concurrency limit to prevent overwhelming network
     const fetchSingle = async (name) => {
@@ -254,7 +241,7 @@ export const api = {
         const playlistResult = searchRes?.data?.playlists?.results?.[0];
         if (playlistResult?.url) {
           const detailRes = await request('/playlists', {
-            params: { link: playlistResult.url, limit: 50 },
+            params: { link: playlistResult.url, limit },
             ttl: 30 * 60 * 1000,
           });
           const fullData = detailRes?.data;
@@ -431,5 +418,20 @@ export const api = {
     }
   },
 };
+
+export const FEATURED_PLAYLIST_NAMES = [
+  'most-searched-songs-hindi',
+  'monsoon',
+  'Top 50',
+  'viralnation',
+  'taaza-tunes',
+  'badshah',
+  'lets-play-arijit-singh-hindi',
+  'bhojpuri hits',
+  'bhakti',
+  'indie pop',
+  '90s',
+  '80s',
+];
 
 export default api;

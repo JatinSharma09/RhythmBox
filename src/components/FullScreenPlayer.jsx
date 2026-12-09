@@ -5,7 +5,7 @@ import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import { useToast } from "../context/ToastContext";
 import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
-import { settingsManager } from "../services/settingsManager";
+import { settingsManager, BG_VISUALIZER_OPTIONS } from "../services/settingsManager";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
@@ -226,9 +226,13 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
             onTouchEnd={handleHeaderTouchEnd}
             className="fixed inset-0 z-[70] bg-[#09090B] text-white select-none overflow-hidden"
           >
-            {/* Apple Music Style Dynamic Animated Fluid Mesh Background */}
-            {bgVisualizer !== "minimal-dark" && !prefersReducedMotion && (
-              <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
+            {/* Dynamic Fullscreen Background Engine */}
+            {bgVisualizer !== "minimal-dark" && (
+              <AppleMusicBackground
+                currentSong={currentSong}
+                isPlaying={isPlaying}
+                mode={prefersReducedMotion ? "static-ambient" : bgVisualizer}
+              />
             )}
 
             {/* Content Container */}
@@ -239,7 +243,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                   type="button"
                   onClick={onClose}
                   aria-label="Minimize full screen player"
-                  className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
+                  className="w-11 h-11 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
                 >
                   <MdKeyboardArrowDown size={25} />
                 </button>
@@ -259,7 +263,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     onClick={() => setActionsMenuOpen((prev) => !prev)}
                     aria-label="Player options menu"
                     aria-expanded={actionsMenuOpen}
-                    className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-colors cursor-pointer"
+                    className="w-11 h-11 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
                   >
                     <MdMoreVert size={22} />
                   </button>
@@ -270,7 +274,35 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         className="fixed inset-0 z-40"
                         onClick={() => setActionsMenuOpen(false)}
                       />
-                      <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#16161C]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
+                      <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#16161C]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
+                        <div className="px-2.5 pt-2 pb-2.5 mb-1 border-b border-white/10">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1.5">
+                            Background Style
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {BG_VISUALIZER_OPTIONS.map((opt) => {
+                              const isSelected = bgVisualizer === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    settingsManager.setSetting("bgVisualizer", opt.id);
+                                    addToast(`${opt.shortLabel} active`, "info");
+                                  }}
+                                  aria-pressed={isSelected}
+                                  className={`min-h-[26px] px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                                    isSelected
+                                      ? "bg-primary text-on-primary shadow-sm"
+                                      : "bg-white/10 text-white/80 hover:bg-white/16 hover:text-white"
+                                  }`}
+                                >
+                                  {opt.shortLabel}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -378,25 +410,16 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
               <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
                 {/* Left Section (Reference-Inspired Mobile & Desktop Player Column) */}
                 <div className="flex flex-col items-center justify-between md:justify-center px-6 md:px-10 pt-2 pb-6 md:py-6 w-full md:w-[48%] h-full overflow-hidden max-w-[430px] md:max-w-none mx-auto">
-                  {/* Album Art with Ambient Colored Glow */}
+                  {/* Album Art (GPU-light elevation shadow without expensive 30px CSS cover blur) */}
                   <div className="relative flex items-center justify-center my-auto md:my-0 md:mb-7 flex-shrink-0 w-full">
                     <div
                       className="w-[76vw] max-w-[330px] md:w-80 md:h-80 aspect-square relative flex items-center justify-center"
                     >
-                      <div
-                        className="absolute -inset-4 rounded-3xl blur-2xl opacity-65 pointer-events-none transition-opacity duration-700"
-                        style={{
-                          backgroundImage: currentSong?.image ? `url(${currentSong.image})` : "none",
-                          backgroundSize: "cover",
-                          backgroundPosition: "center",
-                          filter: "blur(30px) saturate(2.1)",
-                        }}
-                      />
                       <m.div
                         initial={{ scale: 0.94, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{ delay: 0.1 }}
-                        className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_22px_50px_rgba(0,0,0,0.65)] bg-white/5 border border-white/15"
+                        className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.68)] bg-white/5 border border-white/15"
                       >
                         <SafeImage
                           src={currentSong?.image}
@@ -432,10 +455,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={() => toggleFavorite(currentSong)}
                         aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-                        className={`w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center flex-shrink-0 transition-all cursor-pointer ${
+                        className={`w-11 h-11 rounded-full border flex items-center justify-center flex-shrink-0 transition-all cursor-pointer ${
                           isFav
                             ? "bg-red-500/20 border-red-400/50 text-red-400"
-                            : "bg-white/10 hover:bg-white/18 border-white/15 text-white"
+                            : "bg-white/12 hover:bg-white/20 border-white/15 text-white"
                         }`}
                       >
                         {isFav ? <MdFavorite size={20} /> : <MdFavoriteBorder size={20} />}
@@ -451,7 +474,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={playPreviousSong}
                         aria-label="Previous song"
-                        className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
+                        className="w-14 h-14 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
                       >
                         <MdSkipPrevious size={26} />
                       </button>
@@ -460,7 +483,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={togglePlayPause}
                         aria-label={isPlaying ? "Pause" : "Play"}
-                        className="flex-1 h-14 rounded-full bg-white/14 hover:bg-white/22 border border-white/20 backdrop-blur-md flex items-center justify-center gap-2.5 text-base font-bold text-white shadow-xl transition-transform active:scale-95 cursor-pointer"
+                        className="flex-1 h-14 rounded-full bg-white/16 hover:bg-white/24 border border-white/20 flex items-center justify-center gap-2.5 text-base font-bold text-white shadow-xl transition-transform active:scale-95 cursor-pointer"
                       >
                         {isPlaying ? (
                           <>
@@ -479,7 +502,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={playNextSong}
                         aria-label="Next song"
-                        className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
+                        className="w-14 h-14 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
                       >
                         <MdSkipNext size={26} />
                       </button>
@@ -491,16 +514,16 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={toggleShuffle}
                         aria-label="Toggle shuffle"
-                        className={`flex-1 h-12 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer ${
+                        className={`flex-1 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                           shuffle
                             ? "bg-primary/25 border-primary/50 text-primary"
-                            : "bg-white/10 hover:bg-white/16 border-white/15 text-white/85"
+                            : "bg-white/12 hover:bg-white/18 border-white/15 text-white/85"
                         }`}
                       >
                         <MdShuffle size={20} />
                       </button>
 
-                      <div className="flex-[1.35] h-12 rounded-full bg-white/10 border border-white/15 backdrop-blur-md flex items-center overflow-hidden divide-x divide-white/15">
+                      <div className="flex-[1.35] h-12 rounded-full bg-white/12 border border-white/15 flex items-center overflow-hidden divide-x divide-white/15">
                         <button
                           type="button"
                           onClick={() => handleOpenSheetOrTab("lyrics")}
@@ -533,10 +556,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={toggleRepeat}
                         aria-label="Toggle repeat"
-                        className={`flex-1 h-12 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer ${
+                        className={`flex-1 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                           repeat > 0
                             ? "bg-primary/25 border-primary/50 text-primary"
-                            : "bg-white/10 hover:bg-white/16 border-white/15 text-white/85"
+                            : "bg-white/12 hover:bg-white/18 border-white/15 text-white/85"
                         }`}
                       >
                         {repeat === 2 ? <MdRepeatOne size={20} /> : <MdRepeat size={20} />}
@@ -638,13 +661,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     animate={{ y: 0 }}
                     exit={{ y: "100%" }}
                     transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                    className="md:hidden fixed inset-0 z-50 bg-[#0B0B0E]/95 backdrop-blur-3xl flex flex-col overflow-hidden"
+                    className="md:hidden fixed inset-0 z-50 bg-[#0B0B0E]/92 flex flex-col overflow-hidden"
                   >
-                    {/* Living Apple Music Background in Expanded Sheet */}
-                    {bgVisualizer !== "minimal-dark" && (
-                      <AppleMusicBackground currentSong={currentSong} isPlaying={isPlaying} />
-                    )}
-
                     {/* Top Mini Player Bar on Expanded Sheet */}
                     <div
                       onClick={() => setMobileSheetOpen(false)}

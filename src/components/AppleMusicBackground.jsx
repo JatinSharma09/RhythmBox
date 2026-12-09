@@ -1,16 +1,247 @@
-import React, { useState, useEffect } from 'react';
-import { extractArtworkColors } from '../utils/artworkColors';
+import React, { useState, useEffect, useRef } from "react";
+import { extractArtworkColors } from "../utils/artworkColors";
 
-const AppleMusicBackground = ({ currentSong, isPlaying = true, className = '' }) => {
-  const [palette, setPalette] = useState({
-    primary: '#1e3a8a',
-    secondary: '#4c1d95',
-    accent: '#064e3b',
-    glow: 'rgba(59, 130, 246, 0.45)',
+/**
+ * Converts a #RRGGBB hex color into an rgba() string so gradients feather smoothly
+ * to transparent without expensive real-time CSS filter: blur() passes.
+ */
+function hexToRgba(hex, alpha) {
+  if (typeof hex !== "string" || !hex.startsWith("#")) {
+    return `rgba(59, 130, 246, ${alpha})`;
+  }
+  const normalized =
+    hex.length === 4
+      ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+      : hex;
+  if (normalized.length !== 7) {
+    return `rgba(59, 130, 246, ${alpha})`;
+  }
+  const r = parseInt(normalized.slice(1, 3), 16);
+  const g = parseInt(normalized.slice(3, 5), 16);
+  const b = parseInt(normalized.slice(5, 7), 16);
+  if ([r, g, b].some(Number.isNaN)) {
+    return `rgba(59, 130, 246, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// Cache bounded number of generated 96x96 pre-blurred artwork data URLs
+const MAX_WASH_CACHE = 40;
+const washTextureCache = new Map();
+
+function setBoundedWashCache(key, value) {
+  if (!key || !value) return;
+  if (washTextureCache.size >= MAX_WASH_CACHE) {
+    const oldestKey = washTextureCache.keys().next().value;
+    if (oldestKey !== undefined) washTextureCache.delete(oldestKey);
+  }
+  washTextureCache.set(key, value);
+}
+
+/**
+ * Generates a one-time 96x96 pre-blurred texture from album art (with palette fallback).
+ * Bilinear GPU upscaling smooths pixels automatically with zero runtime blur passes.
+ */
+async function buildArtworkWashDataUrl(imageUrl, palette, cacheKey) {
+  if (washTextureCache.has(cacheKey)) {
+    return washTextureCache.get(cacheKey);
+  }
+  if (typeof document === "undefined") return null;
+
+  const paintPaletteTexture = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 96;
+    canvas.height = 96;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.fillStyle = "#09090B";
+    ctx.fillRect(0, 0, 96, 96);
+
+    const drawBlob = (x, y, radius, color, alpha) => {
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      grad.addColorStop(0, hexToRgba(color, alpha));
+      grad.addColorStop(0.55, hexToRgba(color, alpha * 0.42));
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 96, 96);
+    };
+
+    ctx.globalCompositeOperation = "screen";
+    drawBlob(22, 24, 68, palette.primary, 0.85);
+    drawBlob(76, 28, 62, palette.secondary, 0.78);
+    drawBlob(46, 78, 72, palette.accent, 0.72);
+    ctx.globalCompositeOperation = "source-over";
+
+    return canvas.toDataURL("image/jpeg", 0.84);
+  };
+
+  if (!imageUrl || typeof window === "undefined" || !window.Image) {
+    const fallbackUrl = paintPaletteTexture();
+    setBoundedWashCache(cacheKey, fallbackUrl);
+    return fallbackUrl;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    let settled = false;
+
+    const finish = (url) => {
+      if (settled) return;
+      settled = true;
+      setBoundedWashCache(cacheKey, url);
+      resolve(url);
+    };
+
+    const timer = setTimeout(() => {
+      finish(paintPaletteTexture());
+    }, 1500);
+
+    img.onload = () => {
+      clearTimeout(timer);
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 96;
+        canvas.height = 96;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          finish(paintPaletteTexture());
+          return;
+        }
+        ctx.fillStyle = "#09090B";
+        ctx.fillRect(0, 0, 96, 96);
+        // Apply a one-time blur on a tiny 96x96 surface when supported
+        if ("filter" in ctx) {
+          ctx.filter = "blur(9px) saturate(1.45) brightness(0.82)";
+        }
+        ctx.drawImage(img, -10, -10, 116, 116);
+        ctx.filter = "none";
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+        finish(dataUrl);
+      } catch {
+        // Fallback when image host blocks cross-origin canvas export
+        finish(paintPaletteTexture());
+      }
+    };
+
+    img.onerror = () => {
+      clearTimeout(timer);
+      finish(paintPaletteTexture());
+    };
+
+    img.src = imageUrl;
   });
+}
 
-  const imageUrl = currentSong?.image || '';
-  const trackKey = (currentSong?.title || '') + (currentSong?.artist || '');
+/**
+ * 15fps Micro-Canvas Fluid Lava renderer (128x128 upscaled cleanly via GPU bilinear filtering)
+ */
+const MicroLavaCanvas = ({ palette, isAnimated }) => {
+  const canvasRef = useRef(null);
+  const phaseRef = useRef(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return undefined;
+
+    const size = 128;
+    const drawFrame = (t) => {
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(0, 0, size, size);
+
+      const blobs = [
+        {
+          x: size * (0.35 + 0.24 * Math.sin(t * 0.42)),
+          y: size * (0.34 + 0.22 * Math.cos(t * 0.35)),
+          r: size * 0.68,
+          color: palette.primary,
+          alpha: 0.72,
+        },
+        {
+          x: size * (0.68 + 0.22 * Math.cos(t * 0.31 + 1.4)),
+          y: size * (0.42 + 0.24 * Math.sin(t * 0.48 + 0.8)),
+          r: size * 0.64,
+          color: palette.secondary,
+          alpha: 0.66,
+        },
+        {
+          x: size * (0.48 + 0.26 * Math.sin(t * 0.27 + 2.6)),
+          y: size * (0.72 + 0.2 * Math.cos(t * 0.39 + 1.9)),
+          r: size * 0.72,
+          color: palette.accent,
+          alpha: 0.62,
+        },
+      ];
+
+      ctx.globalCompositeOperation = "screen";
+      for (const b of blobs) {
+        const grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        grad.addColorStop(0, hexToRgba(b.color, b.alpha));
+        grad.addColorStop(0.5, hexToRgba(b.color, b.alpha * 0.38));
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+      }
+      ctx.globalCompositeOperation = "source-over";
+    };
+
+    // Always render initial frame so paused state looks rich immediately
+    drawFrame(phaseRef.current);
+
+    if (!isAnimated) return undefined;
+
+    let rafId = null;
+    let lastTick = performance.now();
+    const frameInterval = 1000 / 15; // 15fps cap (~75% fewer frames than 60fps)
+
+    const loop = (now) => {
+      rafId = requestAnimationFrame(loop);
+      const elapsed = now - lastTick;
+      if (elapsed < frameInterval) return;
+      lastTick = now - (elapsed % frameInterval);
+      phaseRef.current += elapsed * 0.00055;
+      drawFrame(phaseRef.current);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [palette, isAnimated]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={128}
+      height={128}
+      className="absolute inset-0 w-full h-full object-cover"
+    />
+  );
+};
+
+const AppleMusicBackground = ({
+  currentSong,
+  isPlaying = true,
+  mode = "static-ambient",
+  className = "",
+}) => {
+  const [palette, setPalette] = useState({
+    primary: "#1e3a8a",
+    secondary: "#4c1d95",
+    accent: "#064e3b",
+    glow: "rgba(59, 130, 246, 0.45)",
+  });
+  const [washUrl, setWashUrl] = useState(null);
+  const [isTabVisible, setIsTabVisible] = useState(
+    typeof document !== "undefined" ? document.visibilityState !== "hidden" : true
+  );
+
+  const imageUrl = currentSong?.image || "";
+  const trackKey = (currentSong?.title || "") + (currentSong?.artist || "");
 
   useEffect(() => {
     let isCancelled = false;
@@ -24,82 +255,101 @@ const AppleMusicBackground = ({ currentSong, isPlaying = true, className = '' })
     };
   }, [imageUrl, trackKey]);
 
-  const playState = isPlaying ? 'running' : 'paused';
+  useEffect(() => {
+    if (mode !== "artwork-wash") return undefined;
+    let isCancelled = false;
+    const cacheKey = `${imageUrl}::${palette.primary}::${palette.secondary}`;
+    buildArtworkWashDataUrl(imageUrl, palette, cacheKey).then((url) => {
+      if (!isCancelled && url) {
+        setWashUrl(url);
+      }
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, [mode, imageUrl, palette]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const onVisChange = () => {
+      setIsTabVisible(document.visibilityState !== "hidden");
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => document.removeEventListener("visibilitychange", onVisChange);
+  }, []);
+
+  const isAnimated = isPlaying && isTabVisible;
+  const playState = isAnimated ? "running" : "paused";
+
+  const staticGradient = [
+    `radial-gradient(ellipse 85% 75% at 15% 18%, ${hexToRgba(palette.primary, 0.62)} 0%, ${hexToRgba(palette.primary, 0.16)} 46%, transparent 74%)`,
+    `radial-gradient(ellipse 80% 70% at 88% 24%, ${hexToRgba(palette.secondary, 0.56)} 0%, ${hexToRgba(palette.secondary, 0.14)} 48%, transparent 75%)`,
+    `radial-gradient(ellipse 90% 75% at 48% 92%, ${hexToRgba(palette.accent, 0.54)} 0%, ${hexToRgba(palette.accent, 0.12)} 50%, transparent 76%)`,
+  ].join(", ");
 
   return (
-    <div className={`absolute inset-0 overflow-hidden pointer-events-none select-none bg-[#09090B] ${className}`}>
-      {/* Keyframe Styles for Organic Apple Music Fluid Motion */}
-      <style>{`
-        @keyframes appleOrb1 {
-          0% { transform: translate(-10%, -10%) scale(1) rotate(0deg); }
-          50% { transform: translate(15%, 20%) scale(1.25) rotate(180deg); }
-          100% { transform: translate(-10%, -10%) scale(1) rotate(360deg); }
-        }
-        @keyframes appleOrb2 {
-          0% { transform: translate(15%, -15%) scale(1.1) rotate(0deg); }
-          50% { transform: translate(-20%, 15%) scale(0.9) rotate(-180deg); }
-          100% { transform: translate(15%, -15%) scale(1.1) rotate(-360deg); }
-        }
-        @keyframes appleOrb3 {
-          0% { transform: translate(5%, 25%) scale(0.95); }
-          50% { transform: translate(-15%, -20%) scale(1.3); }
-          100% { transform: translate(5%, 25%) scale(0.95); }
-        }
-        @keyframes appleCenterPulse {
-          0%, 100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 0.55; }
-          50% { transform: translate(-50%, -50%) scale(1.2) rotate(180deg); opacity: 0.85; }
-        }
-      `}</style>
+    <div
+      aria-hidden="true"
+      data-bg-mode={mode}
+      className={`absolute inset-0 overflow-hidden pointer-events-none select-none bg-[#09090B] ${className}`}
+    >
+      {mode === "artwork-wash" && (
+        <div
+          className="absolute -inset-[12%] will-change-transform transition-all duration-700"
+          style={{
+            backgroundImage: washUrl ? `url("${washUrl}")` : staticGradient,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            animation: "rbFluidOrb1 36s ease-in-out infinite",
+            animationPlayState: playState,
+          }}
+        />
+      )}
 
-      {/* Fluid Orb 1: Primary Vibrant Color (Top Left/Center) */}
-      <div
-        className="absolute top-[-10%] left-[-15%] w-[85vw] h-[85vw] max-w-[700px] max-h-[700px] rounded-full opacity-65 will-change-transform transition-colors duration-1000"
-        style={{
-          backgroundColor: palette.primary,
-          filter: 'blur(90px) saturate(2.0)',
-          animation: 'appleOrb1 26s ease-in-out infinite',
-          animationPlayState: playState,
-        }}
-      />
+      {mode === "micro-lava" && (
+        <MicroLavaCanvas palette={palette} isAnimated={isAnimated} />
+      )}
 
-      {/* Fluid Orb 2: Secondary Harmonic Color (Top Right/Center) */}
-      <div
-        className="absolute top-[5%] right-[-15%] w-[80vw] h-[80vw] max-w-[650px] max-h-[650px] rounded-full opacity-60 will-change-transform transition-colors duration-1000"
-        style={{
-          backgroundColor: palette.secondary,
-          filter: 'blur(95px) saturate(1.9)',
-          animation: 'appleOrb2 30s ease-in-out infinite',
-          animationPlayState: playState,
-        }}
-      />
+      {mode === "static-ambient" && (
+        <div
+          className="absolute inset-0 transition-all duration-700"
+          style={{ backgroundImage: staticGradient }}
+        />
+      )}
 
-      {/* Fluid Orb 3: Accent/Deep Color (Bottom Center/Right) */}
-      <div
-        className="absolute bottom-[-15%] left-[10%] w-[90vw] h-[90vw] max-w-[750px] max-h-[750px] rounded-full opacity-55 will-change-transform transition-colors duration-1000"
-        style={{
-          backgroundColor: palette.accent,
-          filter: 'blur(100px) saturate(2.1)',
-          animation: 'appleOrb3 34s ease-in-out infinite',
-          animationPlayState: playState,
-        }}
-      />
+      {mode === "apple-music" && (
+        <>
+          <div
+            className="absolute -top-[18%] -left-[18%] w-[95vw] h-[95vw] max-w-[780px] max-h-[780px] rounded-full will-change-transform transition-opacity duration-700"
+            style={{
+              background: `radial-gradient(circle, ${hexToRgba(palette.primary, 0.56)} 0%, ${hexToRgba(palette.primary, 0.18)} 38%, transparent 70%)`,
+              animation: "rbFluidOrb1 28s ease-in-out infinite",
+              animationPlayState: playState,
+            }}
+          />
 
-      {/* Center Artwork Glow Disc (Rotates organically behind artwork) */}
-      <div
-        className="absolute top-1/2 left-1/2 w-[70vw] h-[70vw] max-w-[500px] max-h-[500px] rounded-full pointer-events-none transition-all duration-1000"
-        style={{
-          backgroundImage: imageUrl ? `url(${imageUrl})` : 'none',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          filter: 'blur(65px) saturate(2.4)',
-          animation: 'appleCenterPulse 22s ease-in-out infinite',
-          animationPlayState: playState,
-        }}
-      />
+          <div
+            className="absolute top-[2%] -right-[20%] w-[90vw] h-[90vw] max-w-[740px] max-h-[740px] rounded-full will-change-transform transition-opacity duration-700"
+            style={{
+              background: `radial-gradient(circle, ${hexToRgba(palette.secondary, 0.5)} 0%, ${hexToRgba(palette.secondary, 0.16)} 40%, transparent 70%)`,
+              animation: "rbFluidOrb2 34s ease-in-out infinite",
+              animationPlayState: playState,
+            }}
+          />
 
-      {/* Deep Atmosphere Vignette Overlay for Readability */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/25 to-black/75" />
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[0.5px]" />
+          <div
+            className="absolute -bottom-[22%] left-[8%] w-[100vw] h-[100vw] max-w-[820px] max-h-[820px] rounded-full will-change-transform transition-opacity duration-700"
+            style={{
+              background: `radial-gradient(circle, ${hexToRgba(palette.accent, 0.48)} 0%, ${hexToRgba(palette.accent, 0.14)} 42%, transparent 72%)`,
+              animation: "rbFluidOrb3 40s ease-in-out infinite",
+              animationPlayState: playState,
+            }}
+          />
+        </>
+      )}
+
+      {/* Contrast Vignette Overlay for Sharp Readability */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-black/70" />
     </div>
   );
 };

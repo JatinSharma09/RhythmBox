@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { settingsManager } from "./settingsManager";
+import { settingsManager, BG_VISUALIZER_OPTIONS, normalizeBgVisualizer } from "./settingsManager";
 import { sleepTimer } from "./sleepTimer";
 import { offlineDownloads, buildDeviceFilename, sanitizeFilename } from "./offlineDownloads";
 import { extractAudioUrl, normalizeSong } from "../utils/songUtils";
@@ -31,7 +31,7 @@ describe("settingsManager", () => {
     expect(s.audioQuality).toBe("320kbps");
     expect(s.lyricsProvider).toBe("auto");
     expect(s.karaokeHighlight).toBe(true);
-    expect(s.bgVisualizer).toBe("apple-music");
+    expect(s.bgVisualizer).toBe("static-ambient");
     expect(s.autoplay).toBe(true);
   });
 
@@ -54,6 +54,32 @@ describe("settingsManager", () => {
     unsub();
     settingsManager.setSetting("bgVisualizer", "apple-music");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates and persists experimental fullscreen background presets cleanly", () => {
+    const ids = BG_VISUALIZER_OPTIONS.map((opt) => opt.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "artwork-wash",
+        "micro-lava",
+        "static-ambient",
+        "apple-music",
+        "minimal-dark",
+      ])
+    );
+
+    settingsManager.setSetting("bgVisualizer", "artwork-wash");
+    expect(settingsManager.getSettings().bgVisualizer).toBe("artwork-wash");
+
+    settingsManager.setSetting("bgVisualizer", "micro-lava");
+    expect(settingsManager.getSettings().bgVisualizer).toBe("micro-lava");
+
+    settingsManager.setSetting("bgVisualizer", "static-ambient");
+    expect(settingsManager.getSettings().bgVisualizer).toBe("static-ambient");
+
+    expect(normalizeBgVisualizer("nonexistent-mode")).toBe("static-ambient");
+    settingsManager.setSetting("bgVisualizer", "nonexistent-mode");
+    expect(settingsManager.getSettings().bgVisualizer).toBe("static-ambient");
   });
 
   it("safely imports and merges playlists and favorites from backup", () => {
