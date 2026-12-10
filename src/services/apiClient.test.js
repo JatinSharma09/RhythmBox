@@ -112,4 +112,34 @@ describe("apiClient", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(fetchSpy.mock.calls[1][0]).toContain("limit=20");
   });
+
+  it("fetches direct song suggestions and falls back to search for local IDs", async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: [{ id: "sug-1", name: "Similar Track" }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: {
+            results: [{ id: "srch-1", name: "Artist Match" }],
+          },
+        }),
+      });
+    globalThis.fetch = fetchSpy;
+
+    const direct = await api.getSongSuggestions({ id: "track123", artist: "Arijit Singh" }, 10);
+    expect(direct).toHaveLength(1);
+    expect(direct[0].id).toBe("sug-1");
+    expect(fetchSpy.mock.calls[0][0]).toContain("/songs/track123/suggestions");
+
+    const fallback = await api.getSongSuggestions({ id: "custom-9", artist: "Arijit Singh" }, 10);
+    expect(fallback).toHaveLength(1);
+    expect(fallback[0].id).toBe("srch-1");
+    expect(fetchSpy.mock.calls[1][0]).toContain("/search/songs");
+  });
 });

@@ -14,6 +14,7 @@ import {
   MdAlbum,
   MdClose,
   MdChevronRight,
+  MdRadio,
 } from "react-icons/md";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import { useToast } from "../context/ToastContext";
@@ -33,6 +34,7 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
   const {
     playNextInQueue,
     addToQueue,
+    startSongRadio,
     toggleFavorite,
     addToPlaylist,
     createPlaylist,
@@ -83,6 +85,12 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
     e.stopPropagation();
     addToQueue(song);
     onClose();
+  };
+
+  const handleStartRadio = (e) => {
+    e.stopPropagation();
+    onClose();
+    startSongRadio?.(song);
   };
 
   const handleFavorite = (e) => {
@@ -277,6 +285,15 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             >
               <MdQueueMusic size={19} className="text-ink-muted flex-shrink-0" />
               <span>Add to Queue</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleStartRadio}
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl hover:bg-tint-hover transition-colors text-left cursor-pointer"
+            >
+              <MdRadio size={19} className="text-primary flex-shrink-0" />
+              <span>Start Radio</span>
             </button>
 
             <button

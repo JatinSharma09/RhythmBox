@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { settingsManager, BG_VISUALIZER_OPTIONS, normalizeBgVisualizer } from "./settingsManager";
+import {
+  settingsManager,
+  BG_VISUALIZER_OPTIONS,
+  normalizeBgVisualizer,
+  normalizeCrossfadeDuration,
+} from "./settingsManager";
 import { sleepTimer } from "./sleepTimer";
 import { offlineDownloads, buildDeviceFilename, sanitizeFilename } from "./offlineDownloads";
 import { extractAudioUrl, normalizeSong } from "../utils/songUtils";
@@ -80,6 +85,24 @@ describe("settingsManager", () => {
     expect(normalizeBgVisualizer("nonexistent-mode")).toBe("static-ambient");
     settingsManager.setSetting("bgVisualizer", "nonexistent-mode");
     expect(settingsManager.getSettings().bgVisualizer).toBe("static-ambient");
+  });
+
+  it("normalizes and persists crossfadeDuration and migrates legacy boolean flag", () => {
+    expect(settingsManager.getSettings().crossfadeDuration).toBe(0);
+
+    localStorage.setItem("rhythmbox_crossfade", "true");
+    expect(settingsManager.getSettings().crossfadeDuration).toBe(2);
+
+    settingsManager.setSetting("crossfadeDuration", 4);
+    expect(settingsManager.getSettings().crossfadeDuration).toBe(4);
+    expect(localStorage.getItem("rhythmbox_crossfade")).toBe("true");
+
+    expect(normalizeCrossfadeDuration(12)).toBe(6);
+    expect(normalizeCrossfadeDuration(-3)).toBe(0);
+
+    settingsManager.setSetting("crossfadeDuration", 0);
+    expect(settingsManager.getSettings().crossfadeDuration).toBe(0);
+    expect(localStorage.getItem("rhythmbox_crossfade")).toBe("false");
   });
 
   it("safely imports and merges playlists and favorites from backup", () => {

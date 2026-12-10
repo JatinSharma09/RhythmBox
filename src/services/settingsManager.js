@@ -19,6 +19,7 @@ const STORAGE_KEYS = {
   LYRICS_FONT_SIZE: "rhythmbox_lyrics_font_size",
   BG_VISUALIZER: "rhythmbox_bg_visualizer",
   AUTOPLAY: "rhythmbox_autoplay",
+  CROSSFADE_DURATION: "rhythmbox_crossfade_duration",
   VOLUME_NORMALIZATION: "rhythmbox_volume_normalization",
   QUEUE_PERSISTENCE: "rhythmbox_queue_persistence",
   EQ_ENABLED: "rhythmbox_eq_enabled",
@@ -74,6 +75,24 @@ export function normalizeBgVisualizer(value) {
   return VALID_BG_MODES.has(value) ? value : "static-ambient";
 }
 
+export const CROSSFADE_OPTIONS = [
+  { id: 0, label: "Off" },
+  { id: 2, label: "2s" },
+  { id: 4, label: "4s" },
+  { id: 6, label: "6s" },
+];
+
+const VALID_CROSSFADES = new Set(CROSSFADE_OPTIONS.map((o) => o.id));
+
+export function normalizeCrossfadeDuration(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  if (VALID_CROSSFADES.has(num)) return num;
+  if (num < 3) return 2;
+  if (num < 5) return 4;
+  return 6;
+}
+
 export const FONT_SIZE_TO_SCALE = {
   compact: 0.85,
   normal: 1.0,
@@ -98,6 +117,7 @@ const DEFAULT_SETTINGS = {
   lyricsScale: 1.0, // float
   bgVisualizer: "static-ambient", // 'static-ambient' | 'artwork-wash' | 'micro-lava' | 'apple-music' | 'minimal-dark'
   autoplay: true, // boolean
+  crossfadeDuration: 0, // 0 | 2 | 4 | 6 (seconds)
   volumeNormalization: false, // boolean
   queuePersistence: true, // boolean
   eqEnabled: false, // boolean
@@ -139,6 +159,14 @@ class SettingsManager {
       const autoplay = localStorage.getItem(STORAGE_KEYS.AUTOPLAY) !== null
         ? localStorage.getItem(STORAGE_KEYS.AUTOPLAY) === "true"
         : DEFAULT_SETTINGS.autoplay;
+      const rawCrossfade = localStorage.getItem(STORAGE_KEYS.CROSSFADE_DURATION);
+      const legacyCrossfade = localStorage.getItem("rhythmbox_crossfade") === "true";
+      const crossfadeDuration =
+        rawCrossfade !== null
+          ? normalizeCrossfadeDuration(rawCrossfade)
+          : legacyCrossfade
+          ? 2
+          : DEFAULT_SETTINGS.crossfadeDuration;
       const volumeNormalization = localStorage.getItem(STORAGE_KEYS.VOLUME_NORMALIZATION) !== null
         ? localStorage.getItem(STORAGE_KEYS.VOLUME_NORMALIZATION) === "true"
         : DEFAULT_SETTINGS.volumeNormalization;
@@ -173,6 +201,7 @@ class SettingsManager {
         lyricsScale,
         bgVisualizer,
         autoplay,
+        crossfadeDuration,
         volumeNormalization,
         queuePersistence,
         eqEnabled,
@@ -221,6 +250,12 @@ class SettingsManager {
         case "autoplay":
           localStorage.setItem(STORAGE_KEYS.AUTOPLAY, String(Boolean(value)));
           break;
+        case "crossfadeDuration": {
+          const dur = normalizeCrossfadeDuration(value);
+          localStorage.setItem(STORAGE_KEYS.CROSSFADE_DURATION, String(dur));
+          localStorage.setItem("rhythmbox_crossfade", String(dur > 0));
+          break;
+        }
         case "volumeNormalization":
           localStorage.setItem(STORAGE_KEYS.VOLUME_NORMALIZATION, String(Boolean(value)));
           break;

@@ -20,7 +20,7 @@ import {
   FiChevronLeft,
   FiChevronRight,
 } from "react-icons/fi";
-import { settingsManager, BG_VISUALIZER_OPTIONS } from "../services/settingsManager";
+import { settingsManager, BG_VISUALIZER_OPTIONS, CROSSFADE_OPTIONS } from "../services/settingsManager";
 import { sleepTimer } from "../services/sleepTimer";
 import offlineDownloads from "../services/offlineDownloads";
 import { useToast } from "../context/ToastContext";
@@ -105,6 +105,8 @@ const Settings = () => {
       message = value ? "Volume normalization enabled" : "Volume normalization disabled";
     } else if (key === "autoplay") {
       message = value ? "Autoplay enabled" : "Autoplay disabled";
+    } else if (key === "crossfadeDuration") {
+      message = Number(value) > 0 ? `Gapless crossfade set to ${value}s` : "Crossfade turned off";
     } else if (key === "queuePersistence") {
       message = value ? "Queue persistence enabled" : "Queue persistence disabled";
     } else if (key === "karaokeHighlight") {
@@ -872,6 +874,39 @@ const Settings = () => {
 
                 {/* Secondary Toggles */}
                 <div className="divide-y divide-line border-t border-line pt-2">
+                  {/* Crossfade & Gapless */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
+                    <div className="pr-4">
+                      <div className="text-sm font-semibold text-ink flex items-center gap-2">
+                        <FiSliders size={16} className="text-primary" />
+                        Gapless Crossfade
+                      </div>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        Smoothly blends tracks into each other without track-change silence.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {CROSSFADE_OPTIONS.map((opt) => {
+                        const isSelected = Number(settings.crossfadeDuration) === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleSettingChange("crossfadeDuration", opt.id)}
+                            aria-pressed={isSelected}
+                            className={`min-h-[28px] px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-primary text-on-primary border-primary shadow-sm"
+                                : "bg-tint hover:bg-tint-hover text-ink-muted hover:text-ink border-line"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Volume Normalization */}
                   <div className="flex items-center justify-between py-4">
                     <div className="pr-4">
