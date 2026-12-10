@@ -54,6 +54,7 @@ class EqualizerEngine {
   constructor() {
     this.ctx = null;
     this.source = null;
+    this.sourcesByElement = new WeakMap();
     this.filters = [];
     this.compressor = null;
     this.attachedElement = null;
@@ -64,14 +65,14 @@ class EqualizerEngine {
   }
 
   /**
-   * Initialize the Web Audio processing graph once for the single <audio> element.
-   * Safe to call repeatedly; no-ops if already initialized or unsupported.
+   * Initialize the Web Audio processing graph once and attach any <audio> deck element.
+   * Safe to call repeatedly across primary and secondary crossfade decks.
    */
   initGraph(audioElement) {
     if (this.disabledDueToError || !this.isSupported || !audioElement) {
       return false;
     }
-    if (this.ctx && this.attachedElement === audioElement) {
+    if (this.ctx && this.sourcesByElement.has(audioElement)) {
       return true;
     }
 
@@ -81,29 +82,38 @@ class EqualizerEngine {
     }
 
     try {
-      this.ctx = new AudioCtx();
-      this.source = this.ctx.createMediaElementSource(audioElement);
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+        this.filters = EQ_BANDS.map((band) => {
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = band.type;
+          filter.frequency.value = band.frequency;
+          filter.Q.value = band.type === "peaking" ? 1.0 : 0.7;
+          filter.gain.value = 0;
+          return filter;
+        });
 
-      this.filters = EQ_BANDS.map((band) => {
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = band.type;
-        filter.frequency.value = band.frequency;
-        filter.Q.value = band.type === "peaking" ? 1.0 : 0.7;
-        filter.gain.value = 0;
-        return filter;
-      });
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this._setCompressorBypass(true);
 
-      this.compressor = this.ctx.createDynamicsCompressor();
-      this._setCompressorBypass(true);
-
-      // Connect: source -> filter[0] -> ... -> filter[n-1] -> compressor -> destination
-      let prevNode = this.source;
-      for (const filter of this.filters) {
-        prevNode.connect(filter);
-        prevNode = filter;
+        // Connect: filter[0] -> ... -> filter[n-1] -> compressor -> destination
+        let prevNode = this.filters[0];
+        for (let i = 1; i < this.filters.length; i++) {
+          prevNode.connect(this.filters[i]);
+          prevNode = this.filters[i];
+        }
+        prevNode.connect(this.compressor);
+        this.compressor.connect(this.ctx.destination);
       }
-      prevNode.connect(this.compressor);
-      this.compressor.connect(this.ctx.destination);
+
+      if (!this.sourcesByElement.has(audioElement)) {
+        const elementSource = this.ctx.createMediaElementSource(audioElement);
+        elementSource.connect(this.filters[0]);
+        this.sourcesByElement.set(audioElement, elementSource);
+        if (!this.source) {
+          this.source = elementSource;
+        }
+      }
 
       this.attachedElement = audioElement;
       return true;
@@ -154,7 +164,7 @@ class EqualizerEngine {
       return;
     }
 
-    if (!this.ctx && needsDsp) {
+    if (needsDsp && (!this.ctx || !this.sourcesByElement.has(audioElement))) {
       const initialized = this.initGraph(audioElement);
       if (!initialized) return;
     }

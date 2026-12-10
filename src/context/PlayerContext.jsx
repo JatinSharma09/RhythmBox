@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import api, { FEATURED_PLAYLIST_NAMES } from "../services/apiClient";
 import audioEngine from "../services/audioEngine";
+import { settingsManager } from "../services/settingsManager";
 import { AudioPlaybackStateContext } from "./AudioPlaybackStateContext";
 import { useToast } from "./ToastContext";
 import { normalizeSong } from "../utils/songUtils";
@@ -73,6 +74,7 @@ export const PlayerProvider = ({ children }) => {
     currentSongIndexRef.current = currentSongIndex;
   }, [currentSongIndex]);
   const lastAutoAdvanceTimeRef = useRef(0);
+  const autoplayFetchingRef = useRef(false);
   const [currentSong, setCurrentSong] = useState(() => {
     try {
       const saved = localStorage.getItem("rhythmbox_current_song");
@@ -111,7 +113,9 @@ export const PlayerProvider = ({ children }) => {
   }); // 0: off, 1: all, 2: one
 
   const [playbackSpeed, setPlaybackSpeedState] = useState(1);
-  const [crossfadeEnabled, setCrossfadeEnabledState] = useState(false);
+  const [crossfadeEnabled, setCrossfadeEnabledState] = useState(() => {
+    return (Number(settingsManager.getSettings().crossfadeDuration) || 0) > 0;
+  });
 
   // --- User Data Persistence ---
   const [history, setHistory] = useState(() => {
@@ -149,6 +153,107 @@ export const PlayerProvider = ({ children }) => {
 
   const { addToast } = useToast();
 
+  const currentSongRef = useRef(currentSong);
+  useEffect(() => {
+    currentSongRef.current = currentSong;
+  }, [currentSong]);
+
+  const queueRef = useRef(queue);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+
+  const songsRef = useRef(songs);
+  useEffect(() => {
+    songsRef.current = songs;
+  }, [songs]);
+
+  // Restore saved playback position silently on first mount when persistence is active
+  const restoredPositionOnceRef = useRef(false);
+  useEffect(() => {
+    if (restoredPositionOnceRef.current) return;
+    restoredPositionOnceRef.current = true;
+    try {
+      if (localStorage.getItem("rhythmbox_queue_persistence") === "false") {
+        localStorage.removeItem("rhythmbox_last_position");
+        return;
+      }
+      if (!currentSong?.id || !currentSong?.url) return;
+      const rawPos = localStorage.getItem("rhythmbox_last_position");
+      if (!rawPos) return;
+      const parsed = JSON.parse(rawPos);
+      const savedTime = Number(parsed?.time) || 0;
+      const maxDur = Number(currentSong.duration) || Infinity;
+      if (
+        String(parsed?.songId) === String(currentSong.id) &&
+        savedTime > 2 &&
+        savedTime < maxDur - 3
+      ) {
+        audioEngine.restoreTrackPosition(currentSong, savedTime);
+      }
+    } catch {
+      // Ignore corrupt position payload
+    }
+  }, [currentSong]);
+
+  // Persist playback position throttled every 3s without triggering React re-renders
+  useEffect(() => {
+    let lastSavedAt = 0;
+
+    const flushPosition = (time, dur) => {
+      try {
+        if (localStorage.getItem("rhythmbox_queue_persistence") === "false") {
+          localStorage.removeItem("rhythmbox_last_position");
+          return;
+        }
+        const activeId = audioEngine.currentTrack?.id || currentSongRef.current?.id;
+        if (!activeId) return;
+        if (dur > 0 && time >= dur - 2) {
+          localStorage.removeItem("rhythmbox_last_position");
+          return;
+        }
+        if (time > 2) {
+          localStorage.setItem(
+            "rhythmbox_last_position",
+            JSON.stringify({
+              songId: String(activeId),
+              time: Math.floor(time * 10) / 10,
+              updatedAt: Date.now(),
+            })
+          );
+        }
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+
+    const unsubTime = audioEngine.subscribeTime(({ currentTime, duration }) => {
+      const now = Date.now();
+      if (now - lastSavedAt >= 3000) {
+        lastSavedAt = now;
+        flushPosition(currentTime, duration);
+      }
+    });
+
+    const handleBeforeLeave = () => {
+      flushPosition(audioEngine.currentTime, audioEngine.duration);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        handleBeforeLeave();
+      }
+    };
+
+    window.addEventListener("pagehide", handleBeforeLeave);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      unsubTime();
+      window.removeEventListener("pagehide", handleBeforeLeave);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
   // Reference for backward compatibility with components using audioRef.current
   const audioRefProxy = useRef({
     get currentTime() {
@@ -180,12 +285,21 @@ export const PlayerProvider = ({ children }) => {
     },
   });
 
-  // Keep audioEngine settings in sync with initial states
+  // Keep audioEngine settings in sync with user settings & initial states
   useEffect(() => {
     audioEngine.setVolume(volume);
-    audioEngine.setCrossfade(crossfadeEnabled, 2.0);
+    const dur = Number(settingsManager.getSettings().crossfadeDuration) || 0;
+    audioEngine.setCrossfade(dur > 0, dur);
     audioEngine.setPlaybackRate(playbackSpeed);
-  }, [volume, crossfadeEnabled, playbackSpeed]);
+  }, [volume, playbackSpeed]);
+
+  useEffect(() => {
+    return settingsManager.subscribe((s) => {
+      const dur = Number(s.crossfadeDuration) || 0;
+      setCrossfadeEnabledState(dur > 0);
+      audioEngine.setCrossfade(dur > 0, dur);
+    });
+  }, []);
 
   // Subscribe only to play/pause state changes; 60fps time ticks live directly in audioEngine.subscribeTime consumers
   useEffect(() => {
@@ -586,6 +700,15 @@ export const PlayerProvider = ({ children }) => {
         return;
       }
     }
+    if (
+      currentSong?.id &&
+      currentSong?.url &&
+      String(audioEngine.currentTrack?.id || "") !== String(currentSong.id)
+    ) {
+      const idx = currentSongIndexRef.current >= 0 ? currentSongIndexRef.current : undefined;
+      playSong(currentSong, {}, idx);
+      return;
+    }
     audioEngine.togglePlayPause();
   }, [currentSong, queue, playSong]);
 
@@ -655,7 +778,58 @@ export const PlayerProvider = ({ children }) => {
     return null;
   }, [queue, shuffle, repeat]);
 
-  const playNextSong = useCallback((isAutoEnd = false) => {
+  const continueWithAutoplay = useCallback(async (useCrossfade = false) => {
+    if (autoplayFetchingRef.current) return;
+    autoplayFetchingRef.current = true;
+    try {
+      const seedSong = currentSongRef.current;
+      const existingIds = new Set(queueRef.current.map((s) => String(s.id)));
+      let candidates = [];
+
+      if (seedSong?.id) {
+        try {
+          const raw = await api.getSongSuggestions(seedSong, 12);
+          candidates = (raw || [])
+            .map(normalizeSong)
+            .filter((s) => s && s.url && !s.url.includes("jiosaavn.com/song") && !existingIds.has(String(s.id)));
+        } catch {
+          candidates = [];
+        }
+      }
+
+      if (candidates.length === 0 && songsRef.current.length > 0) {
+        candidates = songsRef.current
+          .map(normalizeSong)
+          .filter((s) => s && s.url && !s.url.includes("jiosaavn.com/song") && !existingIds.has(String(s.id)))
+          .slice(0, 8);
+      }
+
+      if (candidates.length > 0) {
+        const currentQueue = queueRef.current;
+        const seen = new Set(currentQueue.map((s) => String(s.id)));
+        const unique = candidates.filter((s) => !seen.has(String(s.id)));
+        if (unique.length > 0) {
+          const targetIndex = currentQueue.length;
+          setQueueState((prev) => {
+            const prevSeen = new Set(prev.map((s) => String(s.id)));
+            const fresh = unique.filter((s) => !prevSeen.has(String(s.id)));
+            return fresh.length > 0 ? [...prev, ...fresh] : prev;
+          });
+          currentSongIndexRef.current = targetIndex;
+          setCurrentSongIndex(targetIndex);
+          playSong(unique[0], { useCrossfade }, targetIndex);
+          return;
+        }
+      }
+
+      audioEngine.pause();
+      setIsPlaying(false);
+    } finally {
+      autoplayFetchingRef.current = false;
+    }
+  }, [playSong]);
+
+  const playNextSong = useCallback((isAutoEnd = false, useCrossfade = false) => {
     if (isAutoEnd) {
       const now = Date.now();
       if (now - lastAutoAdvanceTimeRef.current < 1500) {
@@ -669,12 +843,18 @@ export const PlayerProvider = ({ children }) => {
     if (next && next.song) {
       currentSongIndexRef.current = next.index;
       setCurrentSongIndex(next.index);
-      playSong(next.song, {}, next.index);
-    } else {
-      audioEngine.pause();
-      setIsPlaying(false);
+      playSong(next.song, { useCrossfade }, next.index);
+      return;
     }
-  }, [getNextTrackInfo, playSong]);
+
+    if (isAutoEnd && settingsManager.getSettings().autoplay) {
+      continueWithAutoplay(useCrossfade);
+      return;
+    }
+
+    audioEngine.pause();
+    setIsPlaying(false);
+  }, [getNextTrackInfo, playSong, continueWithAutoplay]);
 
   const playPreviousSong = useCallback(() => {
     // If track has been playing for more than 3 seconds, restart it
@@ -692,18 +872,33 @@ export const PlayerProvider = ({ children }) => {
     }
   }, [getNextTrackInfo, playSong]);
 
-  // Preload next track whenever current song or queue changes
+  // Preload next track onto standby audio deck + HTTP cache whenever song or queue changes
   useEffect(() => {
     const next = getNextTrackInfo(1, true);
     if (next && next.song) {
       api.prefetchNextTrack(next.song);
+      audioEngine.preloadNextTrack(next.song);
     }
   }, [currentSong, queue, getNextTrackInfo]);
 
   // Set audio engine callbacks
   useEffect(() => {
     audioEngine.onEndedCallback = () => {
-      playNextSong(true);
+      try {
+        localStorage.removeItem("rhythmbox_last_position");
+      } catch {
+        // Ignore
+      }
+      playNextSong(true, false);
+    };
+
+    audioEngine.onCrossfadeNextCallback = () => {
+      try {
+        localStorage.removeItem("rhythmbox_last_position");
+      } catch {
+        // Ignore
+      }
+      playNextSong(true, true);
     };
 
     audioEngine.onErrorCallback = (err) => {
@@ -712,7 +907,7 @@ export const PlayerProvider = ({ children }) => {
       if (now - lastAutoAdvanceTimeRef.current < 2000) return;
       lastAutoAdvanceTimeRef.current = now;
       addToast("Playback issue on current track. Skipping...", "error");
-      playNextSong(true);
+      playNextSong(true, false);
     };
   }, [playNextSong, addToast]);
 
@@ -744,9 +939,53 @@ export const PlayerProvider = ({ children }) => {
   }, []);
 
   const setCrossfadeEnabled = useCallback((enabled) => {
-    setCrossfadeEnabledState(enabled);
-    audioEngine.setCrossfade(enabled, 2.0);
+    const nextDuration = enabled ? Math.max(2, Number(settingsManager.getSettings().crossfadeDuration) || 2) : 0;
+    settingsManager.setSetting("crossfadeDuration", nextDuration);
   }, []);
+
+  const startSongRadio = useCallback(async (rawSong) => {
+    const seed = normalizeSong(rawSong);
+    if (!seed || !seed.url || seed.url.includes("jiosaavn.com/song")) return;
+
+    setQueueState([seed]);
+    currentSongIndexRef.current = 0;
+    setCurrentSongIndex(0);
+    setCurrentSong(seed);
+    addToHistory(seed);
+    audioEngine.playTrack(seed);
+    addToast(`Starting radio for "${cleanTitle(seed.title)}"...`, "info");
+
+    try {
+      const rawSuggestions = await api.getSongSuggestions(seed, 15);
+      const normalized = (rawSuggestions || [])
+        .map(normalizeSong)
+        .filter(
+          (s) =>
+            s &&
+            s.url &&
+            !s.url.includes("jiosaavn.com/song") &&
+            String(s.id) !== String(seed.id)
+        );
+
+      const seen = new Set([String(seed.id)]);
+      const unique = [];
+      for (const s of normalized) {
+        if (!seen.has(String(s.id))) {
+          seen.add(String(s.id));
+          unique.push(s);
+        }
+      }
+
+      if (unique.length > 0 && String(currentSongRef.current?.id) === String(seed.id)) {
+        setQueueState([seed, ...unique]);
+        currentSongIndexRef.current = 0;
+        setCurrentSongIndex(0);
+        addToast(`Radio queued: ${unique.length} similar tracks`, "success");
+      }
+    } catch {
+      // Seed song is already playing cleanly
+    }
+  }, [addToHistory, addToast, cleanTitle]);
 
   const setQueue = useCallback((newQueue) => {
     const normalized = (newQueue || []).map(normalizeSong).filter((s) => s && s.url);
@@ -1091,6 +1330,7 @@ export const PlayerProvider = ({ children }) => {
     toggleRepeat,
     changePlaybackSpeed,
     setCrossfadeEnabled,
+    startSongRadio,
     addToHistory,
     toggleFavorite,
     createPlaylist,
@@ -1124,6 +1364,7 @@ export const PlayerProvider = ({ children }) => {
     toggleRepeat,
     changePlaybackSpeed,
     setCrossfadeEnabled,
+    startSongRadio,
     addToHistory,
     toggleFavorite,
     createPlaylist,

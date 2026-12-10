@@ -356,6 +356,64 @@ export const api = {
   },
 
   /**
+   * Fetch related song suggestions for Smart Song Radio and Autoplay continuation.
+   * Falls back cleanly to artist/title search when direct suggestions return empty.
+   */
+  async getSongSuggestions(songOrId, limit = 15) {
+    const songObj = songOrId && typeof songOrId === 'object' ? songOrId : null;
+    const rawId = songObj ? songObj.id : songOrId;
+    const songId = String(rawId || '').trim();
+    const isRealCatalogId =
+      songId &&
+      !songId.startsWith('custom-') &&
+      !songId.startsWith('shared-') &&
+      !songId.startsWith('mix-');
+
+    if (isRealCatalogId) {
+      try {
+        const res = await request(`/songs/${encodeURIComponent(songId)}/suggestions`, {
+          params: { limit },
+          ttl: 15 * 60 * 1000,
+        });
+        if (Array.isArray(res?.data) && res.data.length > 0) {
+          return res.data;
+        }
+      } catch (_err) {
+        // Fall through to artist/search fallback
+      }
+    }
+
+    if (songObj?.artistId) {
+      try {
+        const artistData = await this.getArtist(songObj.artistId);
+        if (Array.isArray(artistData?.topSongs) && artistData.topSongs.length > 0) {
+          return artistData.topSongs
+            .filter((s) => String(s.id) !== songId)
+            .slice(0, limit);
+        }
+      } catch (_err) {
+        // Fall through to search fallback
+      }
+    }
+
+    const fallbackQuery = String(songObj?.artist || songObj?.title || '').split(',')[0].trim();
+    if (!fallbackQuery || fallbackQuery === 'Unknown Artist' || fallbackQuery === 'RhythmBox') {
+      return [];
+    }
+
+    try {
+      const searchRes = await request('/search/songs', {
+        params: { query: fallbackQuery, limit },
+        ttl: 10 * 60 * 1000,
+      });
+      const results = searchRes?.data?.results || [];
+      return results.filter((s) => String(s.id) !== songId).slice(0, limit);
+    } catch (_err) {
+      return [];
+    }
+  },
+
+  /**
    * Fetch song lyrics by ID
    */
   async getSongLyrics(id) {
