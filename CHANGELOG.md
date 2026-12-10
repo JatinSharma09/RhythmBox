@@ -1,6 +1,25 @@
 # Changelog
 
-All notable changes to **RhythmBox** on branch `upgrade/v2` are documented below.
+All notable changes to **RhythmBox** are documented below.
+
+## [2.1.0] - 2026-12-10
+
+### Performance & Visual Fixes (Wave 1)
+- Set **Static Ambient Mesh** (`0%` continuous GPU) as the default Fullscreen Player background and added selectable **Artwork Wash (96px)**, **Micro-Lava (15fps)**, **Fluid Mesh**, and **Minimal Dark** presets in Settings and the Fullscreen Player menu.
+- Fixed CSS `backdrop-filter` rule ordering in `src/index.css` so **Liquid Glass** (`Subtle`, `Balanced`, `Deep`) renders frosted blur properly across `.rb-dock`, `.rb-panel`, and `.rb-card`.
+- Removed 250ms root `PlayerContext` time-tick state updates, added instant `rhythmbox_home_snapshot` hydration with two-phase Home playlist loading, and lazy-loaded `CommandPalette` and `ShortcutsModal`.
+- Added `ArrowUp`/`ArrowDown`/`Enter` keyboard navigation and `SafeImage` fallbacks in `CommandPalette` and `Sidebar`, plus real `192x192` and `512x512` PNG PWA icons.
+
+### Gapless Crossfade, Smart Radio & Position Resume (Wave 2)
+- Upgraded `audioEngine.js` and `equalizer.js` to dual `<audio>` decks with next-track preloading, equal-power crossfade (`Off`, `2s`, `4s`, `6s`), and shared Web Audio EQ/Normalization across both decks.
+- Added **Start Radio** in `SongContextMenu.jsx`, `/songs/:id/suggestions` with artist/search fallback in `apiClient.js`, and infinite **Autoplay Similar Tracks** queue continuation in `PlayerContext.jsx`.
+- Persisted active playback position (`rhythmbox_last_position`) throttled in `localStorage` and restored position cleanly across page reloads.
+
+### Offline Playlists & Queue Polish (Wave 3)
+- Added one-click **Download All** with live progress tracking in `PlaylistDetail.jsx`.
+- Added subtle `MdOfflinePin` badges to downloaded tracks across `Card.jsx` and `PlaylistDetail.jsx` backed by a low-overhead `useSyncExternalStore` subscription in `offlineDownloads.js`.
+- Added lazy-loaded drag-and-drop **Up Next** queue reordering (`PlayerQueueDrawer.jsx`) in the desktop floating player dock without inflating the startup entry bundle.
+- Added production telemetry (`@vercel/analytics` and `@vercel/speed-insights`) to monitor live Core Web Vitals and pageviews across Vercel deployments.
 
 ## [2.0.0] - 2026-12-07
 

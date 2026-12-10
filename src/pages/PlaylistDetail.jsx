@@ -1,8 +1,9 @@
-import React, { useContext, useEffect, useState, useMemo, useRef } from "react";
+import React, { useContext, useEffect, useState, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PlayerContext } from "../context/PlayerContext";
 import { useToast } from "../context/ToastContext";
 import api from "../services/apiClient";
+import offlineDownloads from "../services/offlineDownloads";
 import { normalizeSong, parseDurationSeconds } from "../utils/songUtils";
 import { decodePlaylistFromParam, sharePlaylist } from "../utils/playlistShare";
 import SongContextMenu from "../components/SongContextMenu";
@@ -39,6 +40,8 @@ import {
   MdClose,
   MdQueueMusic,
   MdLibraryAdd,
+  MdDownloadForOffline,
+  MdOfflinePin,
 } from "react-icons/md";
 
 const SortablePlaylistTrackRow = ({
@@ -47,6 +50,7 @@ const SortablePlaylistTrackRow = ({
   isCustom,
   isActive,
   isPlaying,
+  isDownloaded,
   cleanTitle,
   resolvedDuration,
   onPlay,
@@ -134,6 +138,14 @@ const SortablePlaylistTrackRow = ({
       </div>
 
       <div className="flex items-center gap-1.5 flex-shrink-0">
+        {isDownloaded && (
+          <MdOfflinePin
+            size={16}
+            className="text-primary flex-shrink-0"
+            title="Downloaded for offline playback"
+            aria-label="Downloaded for offline playback"
+          />
+        )}
         {(() => {
           const dur = parseDurationSeconds(song.duration) || resolvedDuration || 0;
           return (
@@ -226,6 +238,12 @@ const PlaylistDetail = () => {
   const [editDesc, setEditDesc] = useState("");
   const [durationMap, setDurationMap] = useState({});
   const fetchedDurationIdsRef = useRef(new Set());
+  const downloadedIds = useSyncExternalStore(
+    offlineDownloads.subscribeDownloadedIds,
+    offlineDownloads.getDownloadedIdsSnapshot
+  );
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState({ done: 0, total: 0 });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -341,6 +359,40 @@ const PlaylistDetail = () => {
   }
 
   const normalizedSongs = (playlist.songs || []).map(normalizeSong).filter((s) => s && s.url);
+  const allDownloaded =
+    normalizedSongs.length > 0 &&
+    normalizedSongs.every((s) => downloadedIds.has(String(s.id)));
+
+  const handleDownloadAll = async () => {
+    if (normalizedSongs.length === 0 || isDownloadingAll) return;
+    const missing = normalizedSongs.filter((s) => !offlineDownloads.isDownloaded(s.id));
+    if (missing.length === 0) {
+      addToast("All playlist tracks are already saved offline", "info");
+      return;
+    }
+
+    setIsDownloadingAll(true);
+    setDownloadProgress({ done: 0, total: missing.length });
+    let completed = 0;
+
+    for (let i = 0; i < missing.length; i++) {
+      try {
+        await offlineDownloads.downloadTrack(missing[i]);
+        completed++;
+      } catch {
+        // Continue downloading remaining tracks
+      }
+      setDownloadProgress({ done: i + 1, total: missing.length });
+    }
+
+    setIsDownloadingAll(false);
+    addToast(
+      completed > 0
+        ? `Downloaded ${completed} track${completed === 1 ? "" : "s"} for offline playback`
+        : "Could not download tracks right now",
+      completed > 0 ? "success" : "error"
+    );
+  };
 
   const handlePlaySong = (song) => {
     playSong(normalizeSong(song));
@@ -468,6 +520,27 @@ const PlaylistDetail = () => {
                 Queue
               </button>
 
+              <button
+                type="button"
+                onClick={handleDownloadAll}
+                disabled={normalizedSongs.length === 0 || isDownloadingAll}
+                className="flex items-center gap-1.5 bg-tint hover:bg-tint-hover border border-line disabled:opacity-50 text-ink px-4 py-2.5 rounded-full text-xs md:text-sm font-semibold cursor-pointer transition-colors"
+                title={allDownloaded ? "All tracks saved offline" : "Download all tracks for offline playback"}
+              >
+                {allDownloaded ? (
+                  <MdOfflinePin size={17} className="text-primary" />
+                ) : (
+                  <MdDownloadForOffline size={17} className="text-primary" />
+                )}
+                <span>
+                  {isDownloadingAll
+                    ? `Downloading ${downloadProgress.done}/${downloadProgress.total}`
+                    : allDownloaded
+                    ? "Offline Ready"
+                    : "Download All"}
+                </span>
+              </button>
+
               {playlist.isShared ? (
                 <button
                   onClick={handleSaveShared}
@@ -589,6 +662,7 @@ const PlaylistDetail = () => {
                     isCustom={isCustom}
                     isActive={currentSong?.id && String(currentSong.id) === String(song.id)}
                     isPlaying={isPlaying}
+                    isDownloaded={downloadedIds.has(String(song.id))}
                     cleanTitle={cleanTitle}
                     resolvedDuration={durationMap[String(song.id)]}
                     onPlay={handlePlaySong}
