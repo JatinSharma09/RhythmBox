@@ -20,12 +20,11 @@ import {
   MdDownloadForOffline,
   MdOfflinePin,
   MdQueueMusic,
-  MdClose,
-  MdDeleteSweep,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
 const FullScreenPlayer = lazy(() => import("./FullScreenPlayer"));
+const PlayerQueueDrawer = lazy(() => import("./PlayerQueueDrawer"));
 const SPEED_OPTIONS = [1, 1.25, 1.5, 0.75];
 
 const Player = () => {
@@ -57,6 +56,7 @@ const Player = () => {
     toggleFavorite,
     changePlaybackSpeed,
     removeFromQueue,
+    reorderQueue,
     clearQueue,
   } = usePlayerDispatch();
 
@@ -177,97 +177,21 @@ const Player = () => {
   return (
     <>
       <div className="fixed bottom-[calc(70px+env(safe-area-inset-bottom)+8px)] md:absolute md:bottom-4 left-0 right-0 z-40 px-3 md:px-6 pointer-events-none">
-        {/* Desktop Up Next Queue Popover */}
+        {/* Desktop Up Next Queue Popover (Lazy-loaded so @dnd-kit stays out of entry bundle) */}
         {queueOpen && (
-          <aside className="hidden md:flex flex-col ml-auto mb-3 w-88 max-h-[58vh] rounded-3xl rb-dock overflow-hidden pointer-events-auto">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-              <div className="flex items-center gap-2">
-                <MdQueueMusic size={18} className="text-primary" />
-                <span className="text-sm font-bold text-ink">
-                  Up Next ({queue.length})
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                {queue.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearQueue}
-                    title="Clear Queue"
-                    aria-label="Clear Queue"
-                    className="p-1.5 rounded-lg text-ink-muted hover:text-red-500 hover:bg-tint transition-colors cursor-pointer"
-                  >
-                    <MdDeleteSweep size={17} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setQueueOpen(false)}
-                  aria-label="Close queue drawer"
-                  className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-tint transition-colors cursor-pointer"
-                >
-                  <MdClose size={17} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              {queue.length === 0 ? (
-                <div className="py-10 text-center text-xs text-ink-muted">
-                  Your queue is empty.
-                </div>
-              ) : (
-                queue.map((item, idx) => {
-                  const active = idx === currentSongIndex;
-                  return (
-                    <div
-                      key={`${item.id}-${idx}`}
-                      {...getInteractiveProps(() => playSong(item, {}, idx), `Play ${cleanTitle(item.title)}`)}
-                      onClick={() => playSong(item, {}, idx)}
-                      className={`flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-colors group ${
-                        active ? "bg-primary/15 text-primary" : "hover:bg-tint text-ink"
-                      }`}
-                    >
-                      <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-tint flex-shrink-0">
-                        <SafeImage
-                          src={item.image}
-                          alt={cleanTitle(item.title)}
-                          width="40"
-                          height="40"
-                          iconSize={16}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                        />
-                        {active && (
-                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-primary">
-                            <LivingEqualizer isPlaying={isPlaying} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold truncate">
-                          {cleanTitle(item.title)}
-                        </p>
-                        <p className="text-[11px] text-ink-muted truncate">
-                          {item.artist}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeFromQueue(idx);
-                        }}
-                        aria-label="Remove from queue"
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-ink-muted hover:text-red-500 transition-opacity cursor-pointer"
-                      >
-                        <MdClose size={15} />
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </aside>
+          <Suspense fallback={null}>
+            <PlayerQueueDrawer
+              queue={queue}
+              currentSongIndex={currentSongIndex}
+              isPlaying={isPlaying}
+              cleanTitle={cleanTitle}
+              playSong={playSong}
+              removeFromQueue={removeFromQueue}
+              reorderQueue={reorderQueue}
+              clearQueue={clearQueue}
+              onClose={() => setQueueOpen(false)}
+            />
+          </Suspense>
         )}
 
         {/* Floating Capsule Dock (Simple Solid or Liquid Glass) */}

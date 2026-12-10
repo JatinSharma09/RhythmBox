@@ -318,4 +318,23 @@ describe("offlineDownloads service", () => {
       buildDeviceFilename({ title: "Instrumental", artist: "Unknown Artist" })
     ).toBe("Instrumental.m4a");
   });
+
+  it("publishes immutable downloaded ID snapshots on manifest updates", async () => {
+    const idListener = vi.fn();
+    const unsub = offlineDownloads.subscribeDownloadedIds(idListener);
+    const before = offlineDownloads.getDownloadedIdsSnapshot();
+    expect(before instanceof Set).toBe(true);
+
+    offlineDownloads.downloadedMap.set("track-off-1", { id: "track-off-1", title: "Offline Song" });
+    offlineDownloads._refreshIdSubscribers();
+
+    const after = offlineDownloads.getDownloadedIdsSnapshot();
+    expect(after).not.toBe(before);
+    expect(after.has("track-off-1")).toBe(true);
+    expect(idListener).toHaveBeenCalledTimes(1);
+
+    await offlineDownloads.removeDownload("track-off-1");
+    expect(offlineDownloads.getDownloadedIdsSnapshot().has("track-off-1")).toBe(false);
+    unsub();
+  });
 });

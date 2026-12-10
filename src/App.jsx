@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LazyMotion, domAnimation } from "framer-motion";
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 import { PlayerProvider, usePlayerState } from "./context/PlayerContext";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
@@ -45,6 +47,11 @@ const OverlayModals = () => {
     </Suspense>
   );
 };
+
+const isDeployedOrigin =
+  import.meta.env.PROD &&
+  typeof window !== "undefined" &&
+  !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
 
 const App = () => {
   return (
@@ -96,6 +103,12 @@ const App = () => {
             <ThemeManager />
             <OverlayModals />
             <DocumentTitleManager />
+            {isDeployedOrigin && (
+              <>
+                <Analytics />
+                <SpeedInsights />
+              </>
+            )}
           </div>
         </BrowserRouter>
       </PlayerProvider>

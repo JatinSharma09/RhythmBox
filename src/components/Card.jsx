@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaPlay, FaPause } from "react-icons/fa6";
-import { MdMoreVert } from "react-icons/md";
+import { MdMoreVert, MdOfflinePin } from "react-icons/md";
 import SongContextMenu from "./SongContextMenu";
 import LivingEqualizer from "./LivingEqualizer";
 import SafeImage from "./SafeImage";
 import { usePlayerState } from "../context/PlayerContext";
+import offlineDownloads from "../services/offlineDownloads";
 import { normalizeSong } from "../utils/songUtils";
 import { getInteractiveProps } from "../utils/a11y";
 import api from "../services/apiClient";
@@ -19,10 +20,15 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
     if (!songData) return null;
     return normalizeSong(songData);
   }, [songData]);
+  const downloadedIds = useSyncExternalStore(
+    offlineDownloads.subscribeDownloadedIds,
+    offlineDownloads.getDownloadedIdsSnapshot
+  );
 
   if (!song) return null;
 
   const isActive = currentSong?.id && String(currentSong.id) === String(song.id);
+  const isOffline = downloadedIds.has(String(song.id));
 
   const handlePlay = () => {
     if (playSong) {
@@ -101,6 +107,15 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
             </button>
           </div>
 
+          {isOffline && (
+            <MdOfflinePin
+              size={15}
+              className="text-primary flex-shrink-0"
+              title="Downloaded for offline playback"
+              aria-label="Downloaded for offline playback"
+            />
+          )}
+
           <button
             type="button"
             onClick={handleOpenMenu}
@@ -148,6 +163,16 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
           {isActive && (
             <span className="absolute bottom-2.5 left-2.5 px-2 py-1 rounded-full bg-black/75 backdrop-blur-md text-primary flex items-center gap-1 text-[10px] font-bold">
               <LivingEqualizer isPlaying={isPlaying} className="h-2.5 w-3" />
+            </span>
+          )}
+
+          {isOffline && (
+            <span
+              className="absolute top-2 left-2 z-10 w-6 h-6 rounded-full bg-black/70 text-primary flex items-center justify-center shadow"
+              title="Downloaded for offline playback"
+              aria-label="Downloaded for offline playback"
+            >
+              <MdOfflinePin size={14} />
             </span>
           )}
 

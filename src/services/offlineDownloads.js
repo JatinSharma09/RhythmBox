@@ -33,8 +33,10 @@ export function buildDeviceFilename(song) {
 class OfflineDownloadsService {
   constructor() {
     this.subscribers = new Set();
+    this.idSubscribers = new Set();
     this.activeDownloads = new Map(); // id -> { progress, controller, song }
     this.downloadedMap = new Map(); // id -> metadata
+    this._downloadedIdsCache = new Set();
     this.objectUrlCache = new Map(); // id -> blobUrl
     this.initialized = false;
     this.initPromise = null;
@@ -58,6 +60,7 @@ class OfflineDownloadsService {
         console.warn("[OfflineDownloads] Init failed:", err);
       } finally {
         this.initialized = true;
+        this._refreshIdSubscribers();
         this._notify();
       }
     })();
@@ -172,6 +175,25 @@ class OfflineDownloadsService {
       }
     });
     return () => this.subscribers.delete(callback);
+  }
+
+  subscribeDownloadedIds = (callback) => {
+    this.idSubscribers.add(callback);
+    this.init();
+    return () => this.idSubscribers.delete(callback);
+  };
+
+  getDownloadedIdsSnapshot = () => this._downloadedIdsCache;
+
+  _refreshIdSubscribers() {
+    this._downloadedIdsCache = new Set(this.downloadedMap.keys());
+    for (const sub of this.idSubscribers) {
+      try {
+        sub();
+      } catch {
+        // Ignore subscriber error
+      }
+    }
   }
 
   _notify() {
@@ -313,6 +335,7 @@ class OfflineDownloadsService {
       };
 
       this.downloadedMap.set(id, metadata);
+      this._refreshIdSubscribers();
       await this._persistManifest();
 
       return metadata;
@@ -420,6 +443,7 @@ class OfflineDownloadsService {
     }
 
     this.downloadedMap.delete(id);
+    this._refreshIdSubscribers();
     await this._persistManifest();
     this._notify();
   }
@@ -452,6 +476,7 @@ class OfflineDownloadsService {
     }
 
     this.downloadedMap.clear();
+    this._refreshIdSubscribers();
     this._notify();
   }
 
