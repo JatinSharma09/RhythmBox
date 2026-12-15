@@ -51,8 +51,28 @@
           }
           var surface = localStorage.getItem("rhythmbox_surface_style") === "liquid" ? "liquid" : "simple";
           var intensity = localStorage.getItem("rhythmbox_glass_intensity") || "balanced";
-          var blurMap = { subtle: 8, balanced: 20, deep: 40 };
-          var blurPx = surface === "liquid" ? (blurMap[intensity] || 22) : 0;
+          var blurMap = { subtle: 8, balanced: 14, deep: 20 };
+          var quality = localStorage.getItem("rhythmbox_glass_quality") || "auto";
+          var tier = quality;
+          if (tier !== "high" && tier !== "balanced" && tier !== "lite") {
+            var mm = window.matchMedia ? window.matchMedia.bind(window) : null;
+            var reducedTrans = mm && mm("(prefers-reduced-transparency: reduce)").matches;
+            var reducedMotion = mm && mm("(prefers-reduced-motion: reduce)").matches;
+            var saveData = navigator.connection && navigator.connection.saveData;
+            var mem = Number(navigator.deviceMemory);
+            var cores = Number(navigator.hardwareConcurrency);
+            var lowMem = !isNaN(mem) && mem > 0 && mem <= 4;
+            var lowCores = !isNaN(cores) && cores > 0 && cores <= 4;
+            tier = (reducedTrans || saveData || (lowMem && lowCores))
+              ? "lite"
+              : (reducedMotion || lowMem || lowCores)
+              ? "balanced"
+              : "high";
+          }
+          var targetBlur = blurMap[intensity] || 14;
+          var blurPx = surface === "liquid"
+            ? (tier === "lite" ? 0 : tier === "balanced" ? Math.min(10, targetBlur) : targetBlur)
+            : 0;
 
           var accent = localStorage.getItem("rhythmbox_accent_color") || "emerald";
           var accents = {
@@ -71,6 +91,7 @@
           root.dataset.theme = effective;
           root.dataset.surface = surface;
           root.dataset.glass = intensity;
+          root.dataset.glassTier = tier;
           root.style.colorScheme = effective === "light" ? "light" : "dark";
           root.style.setProperty("--rb-blur", blurPx + "px");
           root.style.setProperty("--rb-primary", primaryHex);

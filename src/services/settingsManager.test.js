@@ -172,13 +172,19 @@ describe("settingsManager", () => {
     settingsManager.setSetting("theme", "amoled");
     settingsManager.setSetting("surfaceStyle", "liquid");
     settingsManager.setSetting("glassIntensity", "deep");
+    settingsManager.setSetting("glassQuality", "lite");
     settingsManager.setSetting("accentColor", "adaptive");
 
     const updated = settingsManager.getSettings();
     expect(updated.theme).toBe("amoled");
     expect(updated.surfaceStyle).toBe("liquid");
     expect(updated.glassIntensity).toBe("deep");
+    expect(updated.glassQuality).toBe("lite");
+    expect(localStorage.getItem("rhythmbox_glass_quality")).toBe("lite");
     expect(updated.accentColor).toBe("adaptive");
+
+    settingsManager.setSetting("glassQuality", "invalid-tier");
+    expect(settingsManager.getSettings().glassQuality).toBe("auto");
   });
 
   it("synchronizes lyricsFontSize with rhythmbox_lyrics_scale", () => {

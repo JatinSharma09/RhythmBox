@@ -31,7 +31,9 @@ import {
   THEME_OPTIONS,
   SURFACE_STYLES,
   GLASS_INTENSITIES,
+  GLASS_QUALITY_OPTIONS,
   ACCENT_OPTIONS,
+  detectGlassTier,
 } from "../utils/theme";
 import { usePlayerDispatch } from "../context/PlayerContext";
 import EqualizerPanel from "../components/EqualizerPanel";
@@ -122,6 +124,12 @@ const Settings = () => {
     } else if (key === "glassIntensity") {
       const g = GLASS_INTENSITIES.find((item) => item.id === value);
       message = `Glass blur set to ${g ? g.label : value}`;
+    } else if (key === "glassQuality") {
+      const q = GLASS_QUALITY_OPTIONS.find((item) => item.id === value);
+      message =
+        value === "auto"
+          ? `Glass quality set to Auto (${detectGlassTier()} tier)`
+          : `Glass quality set to ${q ? q.label : value}`;
     } else if (key === "accentColor") {
       const a = ACCENT_OPTIONS.find((item) => item.id === value);
       message = `Accent set to ${a ? a.label : value}`;
@@ -568,31 +576,69 @@ const Settings = () => {
                     })}
                   </div>
 
-                  {/* Glass Blur Intensity (shown when Liquid Glass is active) */}
+                  {/* Glass Blur Intensity & Adaptive Tier (shown when Liquid Glass is active) */}
                   {settings.surfaceStyle === "liquid" && (
-                    <div className="pt-2 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-ink-muted uppercase tracking-wider">
-                          Liquid Glass Blur Strength
-                        </span>
-                        <span className="text-primary font-mono font-bold capitalize">
-                          {settings.glassIntensity}
-                        </span>
+                    <div className="pt-2 space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-ink-muted uppercase tracking-wider">
+                            Liquid Glass Blur Strength
+                          </span>
+                          <span className="text-primary font-mono font-bold capitalize">
+                            {settings.glassIntensity}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2.5">
+                          {GLASS_INTENSITIES.map((g) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              onClick={() => handleSettingChange("glassIntensity", g.id)}
+                              className={`min-h-[24px] py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${settings.glassIntensity === g.id
+                                ? "bg-primary text-on-primary border-primary shadow-sm"
+                                : "rb-card text-ink-muted hover:text-ink"
+                                }`}
+                            >
+                              {g.label} ({g.blurPx}px)
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {GLASS_INTENSITIES.map((g) => (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => handleSettingChange("glassIntensity", g.id)}
-                            className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${settings.glassIntensity === g.id
-                              ? "bg-primary text-on-primary border-primary shadow-sm"
-                              : "rb-card text-ink-muted hover:text-ink"
-                              }`}
-                          >
-                            {g.label} ({g.blurPx}px)
-                          </button>
-                        ))}
+
+                      <div className="space-y-2 border-t border-line/60 pt-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-ink-muted uppercase tracking-wider">
+                            Adaptive Glass Quality
+                          </span>
+                          <span className="text-primary font-mono font-bold capitalize">
+                            {settings.glassQuality === "auto"
+                              ? `Auto (${detectGlassTier()})`
+                              : settings.glassQuality}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {GLASS_QUALITY_OPTIONS.map((opt) => {
+                            const isSelected = settings.glassQuality === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleSettingChange("glassQuality", opt.id)}
+                                aria-pressed={isSelected}
+                                title={opt.description}
+                                className={`min-h-[24px] py-2.5 px-3 rounded-xl text-xs font-semibold border text-left transition-colors cursor-pointer ${isSelected
+                                  ? "bg-primary/15 text-primary border-primary/60 shadow-sm"
+                                  : "rb-card text-ink-muted hover:text-ink"
+                                  }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span>{opt.shortLabel}</span>
+                                  {isSelected && <FiCheck size={13} />}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}

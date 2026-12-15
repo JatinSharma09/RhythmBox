@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { LazyMotion, domAnimation, m, AnimatePresence } from "framer-motion";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
@@ -6,6 +6,7 @@ import { useToast } from "../context/ToastContext";
 import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
 import { settingsManager, BG_VISUALIZER_OPTIONS } from "../services/settingsManager";
+import { createPointerSheenHandler } from "../utils/pointerSheen";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
@@ -46,6 +47,8 @@ import {
   MdPerson,
   MdFavorite,
   MdFavoriteBorder,
+  MdFormatQuote,
+  MdChevronRight,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
@@ -55,6 +58,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const {
     queue,
     isPlaying,
+    isCommandOpen,
+    isShortcutsOpen,
     currentSong,
     currentSongIndex,
     shuffle,
@@ -93,6 +98,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [bgVisualizer, setBgVisualizer] = useState(() => settingsManager.getSettings().bgVisualizer);
   const swipeStartRef = useRef(null);
+  const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
 
   useEffect(() => {
     return settingsManager.subscribe((s) => setBgVisualizer(s.bgVisualizer));
@@ -231,28 +237,30 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
               <AppleMusicBackground
                 currentSong={currentSong}
                 isPlaying={isPlaying}
+                isOverlayOpen={eqOpen || isCommandOpen || isShortcutsOpen}
                 mode={prefersReducedMotion ? "static-ambient" : bgVisualizer}
               />
             )}
 
             {/* Content Container */}
             <div className="relative z-10 h-full flex flex-col justify-between">
-              {/* Reference-Inspired Minimal Frosted Top Header */}
-              <div className="flex items-center justify-between px-5 pt-4 pb-2 md:px-8 md:py-4 flex-shrink-0 relative z-30">
+              {/* Floating Full-Bleed Mobile Header / Static Desktop Header */}
+              <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-8 bg-gradient-to-b from-black/55 via-black/20 to-transparent md:static md:px-8 md:py-3.5 md:bg-none flex-shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Minimize full screen player"
-                  className="w-11 h-11 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
+                  onPointerMove={handlePointerMove}
+                  className="rb-fs-pill rb-glass-pill rb-pointer-glass rb-pill-refract w-11 h-11 rounded-full flex items-center justify-center text-white cursor-pointer flex-shrink-0"
                 >
                   <MdKeyboardArrowDown size={25} />
                 </button>
 
-                <div className="flex flex-col items-center min-w-0 px-3 text-center">
-                  <span className="text-[11px] font-bold tracking-[0.14em] uppercase text-white/90">
+                <div className="flex flex-col items-center min-w-0 px-3 text-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
+                  <span className="text-[11px] font-bold tracking-[0.14em] uppercase text-white/95">
                     Now Playing
                   </span>
-                  <span className="text-xs text-white/65 truncate max-w-[190px] sm:max-w-[280px] mt-0.5">
+                  <span className="text-xs text-white/75 truncate max-w-[190px] sm:max-w-[280px] mt-0.5">
                     {cleanTitle(currentSong?.album) || "RhythmBox"}
                   </span>
                 </div>
@@ -263,7 +271,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     onClick={() => setActionsMenuOpen((prev) => !prev)}
                     aria-label="Player options menu"
                     aria-expanded={actionsMenuOpen}
-                    className="w-11 h-11 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+                    onPointerMove={handlePointerMove}
+                    className="rb-fs-pill rb-glass-pill rb-pointer-glass rb-pill-refract w-11 h-11 rounded-full flex items-center justify-center text-white cursor-pointer"
                   >
                     <MdMoreVert size={22} />
                   </button>
@@ -274,7 +283,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         className="fixed inset-0 z-40"
                         onClick={() => setActionsMenuOpen(false)}
                       />
-                      <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#16161C]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
+                      <div className="absolute right-0 mt-2 w-64 rounded-2xl rb-dock bg-[#16161C]/95 border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
                         <div className="px-2.5 pt-2 pb-2.5 mb-1 border-b border-white/10">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1.5">
                             Background Style
@@ -376,7 +385,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={() => setEqOpen(false)}
-                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
                   >
                     <m.div
                       initial={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -408,162 +417,202 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
 
               {/* Main Middle Content Area */}
               <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
-                {/* Left Section (Reference-Inspired Mobile & Desktop Player Column) */}
-                <div className="flex flex-col items-center justify-between md:justify-center px-6 md:px-10 pt-2 pb-6 md:py-6 w-full md:w-[48%] h-full overflow-hidden max-w-[430px] md:max-w-none mx-auto">
-                  {/* Album Art (GPU-light elevation shadow without expensive 30px CSS cover blur) */}
-                  <div className="relative flex items-center justify-center my-auto md:my-0 md:mb-7 flex-shrink-0 w-full">
-                    <div
-                      className="w-[76vw] max-w-[330px] md:w-80 md:h-80 aspect-square relative flex items-center justify-center"
-                    >
-                      <m.div
-                        initial={{ scale: 0.94, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        transition={{ delay: 0.1 }}
-                        className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.68)] bg-white/5 border border-white/15"
+                {/* Left Section (Full-bleed hero artwork on mobile; compact centered column on desktop) */}
+                <div className="flex flex-col w-full md:w-[48%] h-full md:justify-center md:px-10 md:py-4 overflow-y-auto no-scrollbar">
+                  <div className="w-full h-full md:h-auto flex flex-col md:items-center md:my-auto">
+                    {/* Mobile Edge-to-Edge Bleeding Artwork with Smooth Bottom Dissolve */}
+                    <div className="md:hidden relative w-full flex-1 min-h-[240px] overflow-hidden flex-shrink-0">
+                      <div
+                        className="w-full h-full"
+                        style={{
+                          WebkitMaskImage:
+                            "linear-gradient(to bottom, #000 54%, rgba(0,0,0,0.65) 78%, transparent 100%)",
+                          maskImage:
+                            "linear-gradient(to bottom, #000 54%, rgba(0,0,0,0.65) 78%, transparent 100%)",
+                        }}
                       >
                         <SafeImage
                           src={currentSong?.image}
                           alt={cleanTitle(currentSong?.title) || "Song art"}
-                          width="360"
-                          height="360"
-                          iconSize={56}
+                          width="540"
+                          height="540"
+                          iconSize={64}
                           decoding="async"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover object-center"
                         />
-                      </m.div>
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#09090B]/70 via-[#09090B]/25 to-transparent"
+                      />
                     </div>
-                  </div>
 
-                  {/* Bottom Control Cluster */}
-                  <div className="w-full max-w-[360px] md:max-w-[400px] space-y-5 flex-shrink-0">
-                    {/* Song Info + Favorite Heart Pill */}
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-display font-bold text-white truncate tracking-tight">
-                          {cleanTitle(currentSong?.title) || "No song playing"}
-                        </h1>
+                    {/* Desktop Boxed Album Art (scales fluidly with both width and viewport height) */}
+                    <div className="hidden md:flex items-center justify-center mb-5 lg:mb-6 flex-shrink-0 w-full">
+                      <div className="w-[min(35vw,39vh,330px)] aspect-square relative flex items-center justify-center">
+                        <m.div
+                          initial={{ scale: 0.94, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ delay: 0.1 }}
+                          className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.68)] bg-white/5 border border-white/15"
+                        >
+                          <SafeImage
+                            src={currentSong?.image}
+                            alt={cleanTitle(currentSong?.title) || "Song art"}
+                            width="360"
+                            height="360"
+                            iconSize={56}
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        </m.div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Control Cluster */}
+                    <div className="w-full px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] -mt-10 md:mt-0 md:px-0 md:pb-0 md:max-w-[390px] space-y-3 md:space-y-4 flex-shrink-0 relative z-20">
+                      {/* Song Info + Circular Glass Actions (Favorite & Mobile Lyrics) */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <h1 className="text-[21px] sm:text-xl lg:text-2xl font-display font-bold text-white truncate tracking-tight leading-tight">
+                            {cleanTitle(currentSong?.title) || "No song playing"}
+                          </h1>
+                          <button
+                            type="button"
+                            onClick={handleGoToArtist}
+                            className="text-sm sm:text-base text-white/75 hover:text-white hover:underline truncate mt-0.5 block max-w-full text-left cursor-pointer"
+                          >
+                            {currentSong?.artist || "RhythmBox"}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleFavorite(currentSong)}
+                            aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+                            onPointerMove={handlePointerMove}
+                            className={`rb-fs-pill rb-glass-pill rb-pointer-glass rb-pill-refract w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer ${
+                              isFav ? "rb-fs-pill-fav" : "text-white"
+                            }`}
+                          >
+                            {isFav ? <MdFavorite size={20} /> : <MdFavoriteBorder size={20} />}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSheetOrTab("lyrics")}
+                            aria-label="Open Lyrics"
+                            title="Lyrics"
+                            onPointerMove={handlePointerMove}
+                            className={`md:hidden rb-fs-pill rb-glass-pill rb-pointer-glass rb-pill-refract w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer ${
+                              activeTab === "lyrics" && !mobileSheetOpen
+                                ? "rb-fs-pill-active"
+                                : "text-white"
+                            }`}
+                          >
+                            <MdFormatQuote size={21} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Scrubber Progress Bar */}
+                      <FullScreenProgressBar />
+
+                      {/* Subtle Centered Equalizer / Audio Quick Button (Mobile Reference) */}
+                      <div className="md:hidden flex justify-center -my-0.5">
                         <button
                           type="button"
-                          onClick={handleGoToArtist}
-                          className="text-sm sm:text-base text-white/70 hover:text-white hover:underline truncate mt-0.5 block max-w-full text-left cursor-pointer"
+                          onClick={() => setEqOpen(true)}
+                          aria-label="Open Sound Equalizer"
+                          className="min-h-[24px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white/75 hover:text-white transition-colors cursor-pointer"
                         >
-                          {currentSong?.artist || "RhythmBox"}
+                          <MdEqualizer size={13} />
+                          <span>Audio</span>
+                          <MdChevronRight size={13} />
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleFavorite(currentSong)}
-                        aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-                        className={`w-11 h-11 rounded-full border flex items-center justify-center flex-shrink-0 transition-all cursor-pointer ${
-                          isFav
-                            ? "bg-red-500/20 border-red-400/50 text-red-400"
-                            : "bg-white/12 hover:bg-white/20 border-white/15 text-white"
-                        }`}
-                      >
-                        {isFav ? <MdFavorite size={20} /> : <MdFavoriteBorder size={20} />}
-                      </button>
-                    </div>
-
-                    {/* Scrubber Progress Bar */}
-                    <FullScreenProgressBar />
-
-                    {/* Primary Transport Row: [ Prev ]  [ ▶ Play / Pause ]  [ Next ] */}
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={playPreviousSong}
-                        aria-label="Previous song"
-                        className="w-14 h-14 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
-                      >
-                        <MdSkipPrevious size={26} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={togglePlayPause}
-                        aria-label={isPlaying ? "Pause" : "Play"}
-                        className="flex-1 h-14 rounded-full bg-white/16 hover:bg-white/24 border border-white/20 flex items-center justify-center gap-2.5 text-base font-bold text-white shadow-xl transition-transform active:scale-95 cursor-pointer"
-                      >
-                        {isPlaying ? (
-                          <>
-                            <FaPause size={17} />
-                            <span>Pause</span>
-                          </>
-                        ) : (
-                          <>
-                            <FaPlay size={16} className="ml-0.5" />
-                            <span>Play</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={playNextSong}
-                        aria-label="Next song"
-                        className="w-14 h-14 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-transform active:scale-95 cursor-pointer flex-shrink-0"
-                      >
-                        <MdSkipNext size={26} />
-                      </button>
-                    </div>
-
-                    {/* Bottom Utility Pill Row: [ Shuffle ]  [ Lyrics | Queue ]  [ Repeat ] */}
-                    <div className="flex items-center gap-3 pb-safe">
-                      <button
-                        type="button"
-                        onClick={toggleShuffle}
-                        aria-label="Toggle shuffle"
-                        className={`flex-1 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-                          shuffle
-                            ? "bg-primary/25 border-primary/50 text-primary"
-                            : "bg-white/12 hover:bg-white/18 border-white/15 text-white/85"
-                        }`}
-                      >
-                        <MdShuffle size={20} />
-                      </button>
-
-                      <div className="flex-[1.35] h-12 rounded-full bg-white/12 border border-white/15 flex items-center overflow-hidden divide-x divide-white/15">
+                      {/* Primary Transport Row: [ Prev ]  [ ▶ Play / Pause ]  [ Next ] */}
+                      <div className="flex items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => handleOpenSheetOrTab("lyrics")}
-                          aria-label="Open Lyrics"
-                          title="Lyrics"
-                          className={`flex-1 h-full flex items-center justify-center transition-colors cursor-pointer ${
-                            activeTab === "lyrics" && !mobileSheetOpen
-                              ? "md:bg-white/15 text-primary md:text-white"
-                              : "text-white/85 hover:bg-white/10"
+                          onClick={playPreviousSong}
+                          aria-label="Previous song"
+                          onPointerMove={handlePointerMove}
+                          className="rb-fs-pill rb-glass-pill rb-pointer-glass w-13 h-13 rounded-full flex items-center justify-center text-white cursor-pointer flex-shrink-0"
+                        >
+                          <MdSkipPrevious size={25} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={togglePlayPause}
+                          aria-label={isPlaying ? "Pause" : "Play"}
+                          onPointerMove={handlePointerMove}
+                          className="rb-fs-pill rb-fs-pill-primary rb-glass-pill rb-pointer-glass flex-1 h-13 rounded-full flex items-center justify-center gap-2.5 text-base font-bold text-white cursor-pointer"
+                        >
+                          {isPlaying ? (
+                            <>
+                              <FaPause size={16} />
+                              <span>Pause</span>
+                            </>
+                          ) : (
+                            <>
+                              <FaPlay size={15} className="ml-0.5" />
+                              <span>Play</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={playNextSong}
+                          aria-label="Next song"
+                          onPointerMove={handlePointerMove}
+                          className="rb-fs-pill rb-glass-pill rb-pointer-glass w-13 h-13 rounded-full flex items-center justify-center text-white cursor-pointer flex-shrink-0"
+                        >
+                          <MdSkipNext size={25} />
+                        </button>
+                      </div>
+
+                      {/* Bottom Utility Row: [ Shuffle ]  [ Queue (mobile) ]  [ Repeat ] */}
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={toggleShuffle}
+                          aria-label="Toggle shuffle"
+                          onPointerMove={handlePointerMove}
+                          className={`rb-fs-pill rb-glass-pill rb-pointer-glass flex-1 h-12 md:h-11 rounded-2xl flex items-center justify-center cursor-pointer ${
+                            shuffle ? "rb-fs-pill-active" : "text-white/90"
                           }`}
                         >
-                          <MdOutlineLyrics size={20} />
+                          <MdShuffle size={19} />
                         </button>
+
                         <button
                           type="button"
                           onClick={() => handleOpenSheetOrTab("queue")}
                           aria-label="Open Queue"
                           title="Up Next Queue"
-                          className={`flex-1 h-full flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                            activeTab === "queue" && !mobileSheetOpen
-                              ? "md:bg-white/15 text-white"
-                              : "text-white/85 hover:bg-white/10"
-                          }`}
+                          onPointerMove={handlePointerMove}
+                          className="md:hidden rb-fs-pill rb-glass-pill rb-pointer-glass flex-1 h-12 rounded-2xl flex items-center justify-center text-white/90 cursor-pointer"
                         >
                           <MdQueueMusic size={21} />
                         </button>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={toggleRepeat}
-                        aria-label="Toggle repeat"
-                        className={`flex-1 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-                          repeat > 0
-                            ? "bg-primary/25 border-primary/50 text-primary"
-                            : "bg-white/12 hover:bg-white/18 border-white/15 text-white/85"
-                        }`}
-                      >
-                        {repeat === 2 ? <MdRepeatOne size={20} /> : <MdRepeat size={20} />}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={toggleRepeat}
+                          aria-label="Toggle repeat"
+                          onPointerMove={handlePointerMove}
+                          className={`rb-fs-pill rb-glass-pill rb-pointer-glass flex-1 h-12 md:h-11 rounded-2xl flex items-center justify-center cursor-pointer ${
+                            repeat > 0 ? "rb-fs-pill-active" : "text-white/90"
+                          }`}
+                        >
+                          {repeat === 2 ? <MdRepeatOne size={19} /> : <MdRepeat size={19} />}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -572,10 +621,13 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                 <div className="hidden md:flex flex-1 flex-col md:w-[52%] px-6 md:px-10 py-4 min-h-0 overflow-hidden">
                   {/* Segmented Tab Switcher */}
                   <div className="pb-3 flex items-center justify-between border-b border-white/10 flex-shrink-0">
-                    <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/15 backdrop-blur-md">
+                    <div
+                      onPointerMove={handlePointerMove}
+                      className="rb-fs-pill rb-glass-pill rb-pointer-glass rb-pill-refract flex items-center gap-1.5 p-1 rounded-2xl"
+                    >
                       <button
                         onClick={() => setActiveTab("queue")}
-                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 outline-none focus:outline-none ${activeTab === "queue"
+                        className={`px-4 py-1.5 rounded-xl text-sm font-semibold transition-colors duration-200 outline-none focus:outline-none ${activeTab === "queue"
                             ? "bg-white text-black shadow-md"
                             : "text-gray-300 hover:text-white"
                           }`}
@@ -584,7 +636,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       </button>
                       <button
                         onClick={() => setActiveTab("lyrics")}
-                        className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${activeTab === "lyrics"
+                        className={`px-4 py-1.5 rounded-xl text-sm font-semibold transition-colors duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${activeTab === "lyrics"
                             ? "bg-white text-black shadow-md"
                             : "text-gray-300 hover:text-white"
                           }`}
@@ -599,7 +651,8 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         type="button"
                         onClick={clearQueue}
                         aria-label="Clear queue"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-red-500/20 text-xs font-semibold text-gray-300 hover:text-red-300 transition-colors cursor-pointer"
+                        onPointerMove={handlePointerMove}
+                        className="rb-fs-pill rb-glass-pill rb-pointer-glass flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-gray-200 hover:text-red-300 transition-colors cursor-pointer"
                       >
                         <MdDeleteSweep size={16} />
                         Clear
@@ -714,9 +767,9 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       </div>
                     </div>
 
-                    {/* Sleek Segmented Pill Tabs (Up Next | Lyrics) - Eliminates Clunky Box Border */}
-                    <div className="relative z-10 flex items-center justify-center py-2 px-4 border-b border-white/10 bg-black/20 backdrop-blur-md flex-shrink-0">
-                      <div className="inline-flex items-center bg-white/10 p-1 rounded-full border border-white/10 shadow-inner">
+                    {/* Sleek Segmented Pill Tabs (Up Next | Lyrics) */}
+                    <div className="relative z-10 flex items-center justify-center py-2 px-4 border-b border-white/10 bg-black/30 flex-shrink-0">
+                      <div className="rb-glass-pill rb-pill-refract inline-flex items-center bg-white/12 p-1 rounded-full border border-white/15 shadow-inner">
                         <button
                           type="button"
                           onClick={() => setMobileSheetTab("queue")}

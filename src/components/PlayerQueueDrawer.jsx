@@ -64,7 +64,7 @@ const SortableQueueRow = ({
       style={style}
       {...getInteractiveProps(activatePlay, `Play ${title}`)}
       onClick={activatePlay}
-      className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition-colors group ${
+      className={`flex items-center gap-2 p-2 rounded-2xl cursor-pointer transition-colors group ${
         active ? "bg-primary/15 text-primary" : "hover:bg-tint text-ink"
       }`}
     >
@@ -79,7 +79,7 @@ const SortableQueueRow = ({
         <MdDragHandle size={16} />
       </button>
 
-      <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-tint flex-shrink-0">
+      <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-tint flex-shrink-0">
         <SafeImage
           src={item.image}
           alt={title}

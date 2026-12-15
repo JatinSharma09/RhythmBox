@@ -336,18 +336,18 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
           <MdOutlineLyrics className="text-primary h-4 w-4 md:h-5 md:w-5 flex-shrink-0" />
           <span className="text-xs md:text-sm font-bold text-white tracking-wide font-display">Lyrics</span>
           {lyrics?.isSynced && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-semibold bg-primary/20 text-primary border border-primary/30 backdrop-blur-md">
+            <span className="rb-glass-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-semibold bg-primary/20 text-primary border border-primary/30">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               Synced {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
           {lyrics?.isInstrumental && (
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30 backdrop-blur-md">
+            <span className="rb-glass-pill px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
               Instrumental
             </span>
           )}
           {lyrics && !lyrics.isSynced && !lyrics.isInstrumental && (
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-white/10 text-gray-300 backdrop-blur-md">
+            <span className="rb-glass-pill px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-white/12 text-gray-200 border border-white/10">
               Plain Text {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
@@ -393,7 +393,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
-              className="absolute top-11 right-0 z-50 w-72 md:w-80 p-4 rounded-2xl bg-[#141416]/98 border border-white/20 backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-4"
+              className="absolute top-11 right-0 z-50 w-72 md:w-80 p-4 rounded-2xl rb-dock bg-[#141416]/95 border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-4"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <span className="text-xs font-bold text-white uppercase tracking-wider">Lyrics Settings</span>
@@ -696,7 +696,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
       {showUploadModal && (
         <div
           onClick={() => setShowUploadModal(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

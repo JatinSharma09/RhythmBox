@@ -97,16 +97,19 @@ test.describe("RhythmBox E2E Smoke Suite", () => {
     }
 
     await page.getByRole("button", { name: /^Liquid Glass Translucent/i }).click();
-    await page.getByRole("button", { name: /Deep \(40px\)/i }).click();
+    await page.getByRole("button", { name: /Deep \(20px\)/i }).click();
+    await page.getByRole("button", { name: /^Balanced$/i }).click();
     await page.getByRole("button", { name: /AMOLED Black/i }).click();
 
     await expect(page.locator("html")).toHaveAttribute("data-surface", "liquid");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "amoled");
     await expect(page.locator("html")).toHaveAttribute("data-glass", "deep");
+    await expect(page.locator("html")).toHaveAttribute("data-glass-tier", "balanced");
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-surface", "liquid");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "amoled");
+    await expect(page.locator("html")).toHaveAttribute("data-glass-tier", "balanced");
   });
 
   test("creates and opens a custom playlist cleanly", async ({ page }) => {

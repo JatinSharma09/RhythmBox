@@ -191,7 +191,7 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
 
   const menuContent = (
     <div
-      className="fixed inset-0 z-[9990] flex items-end md:block bg-black/50 md:bg-transparent backdrop-blur-[1px] md:backdrop-blur-none"
+      className="fixed inset-0 z-[9990] flex items-end md:block bg-black/55 md:bg-transparent"
       onClick={(e) => {
         e.stopPropagation();
         onClose();

@@ -44,8 +44,35 @@ export const SURFACE_STYLES = [
 
 export const GLASS_INTENSITIES = [
   { id: "subtle", label: "Subtle", blurPx: 8 },
-  { id: "balanced", label: "Balanced", blurPx: 20 },
-  { id: "deep", label: "Deep", blurPx: 40 },
+  { id: "balanced", label: "Balanced", blurPx: 14 },
+  { id: "deep", label: "Deep", blurPx: 20 },
+];
+
+export const GLASS_QUALITY_OPTIONS = [
+  {
+    id: "auto",
+    label: "Auto (Adaptive)",
+    shortLabel: "Auto",
+    description: "Matches your device GPU, memory, and OS transparency preferences.",
+  },
+  {
+    id: "high",
+    label: "High Optical",
+    shortLabel: "High",
+    description: "Directional specular rim, optical refraction, and desktop pointer sheen.",
+  },
+  {
+    id: "balanced",
+    label: "Balanced",
+    shortLabel: "Balanced",
+    description: "10px frosted blur and specular rim without pointer sheen effects.",
+  },
+  {
+    id: "lite",
+    label: "Lite (Zero Blur)",
+    shortLabel: "Lite",
+    description: "Glossy multi-stop bevel glass with zero backdrop blur for budget GPUs.",
+  },
 ];
 
 export const THEME_CYCLE = ["obsidian", "amoled", "light"];
@@ -68,6 +95,7 @@ export const ACCENT_OPTIONS = [
 const VALID_THEMES = new Set(THEME_OPTIONS.map((t) => t.id));
 const VALID_SURFACES = new Set(SURFACE_STYLES.map((s) => s.id));
 const VALID_INTENSITIES = new Set(GLASS_INTENSITIES.map((g) => g.id));
+const VALID_GLASS_QUALITIES = new Set(GLASS_QUALITY_OPTIONS.map((q) => q.id));
 const VALID_ACCENTS = new Set(ACCENT_OPTIONS.map((a) => a.id));
 
 export const THEME_META_COLORS = {
@@ -86,6 +114,57 @@ export function normalizeSurfaceStyle(value) {
 
 export function normalizeGlassIntensity(value) {
   return VALID_INTENSITIES.has(value) ? value : "balanced";
+}
+
+export function normalizeGlassQuality(value) {
+  return VALID_GLASS_QUALITIES.has(value) ? value : "auto";
+}
+
+/**
+ * Heuristic hardware/accessibility detection for Auto glass quality mode.
+ */
+export function detectGlassTier({ matchMediaFn, navigatorObj } = {}) {
+  const mm =
+    typeof matchMediaFn === "function"
+      ? matchMediaFn
+      : typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia.bind(window)
+      : null;
+
+  const nav =
+    navigatorObj !== undefined
+      ? navigatorObj
+      : typeof navigator !== "undefined"
+      ? navigator
+      : null;
+
+  const prefersReducedTransparency = Boolean(
+    mm && mm("(prefers-reduced-transparency: reduce)")?.matches
+  );
+  const prefersReducedMotion = Boolean(
+    mm && mm("(prefers-reduced-motion: reduce)")?.matches
+  );
+  const saveData = Boolean(nav?.connection?.saveData);
+  const mem = Number(nav?.deviceMemory);
+  const cores = Number(nav?.hardwareConcurrency);
+  const hasLowMem = Number.isFinite(mem) && mem > 0 && mem <= 4;
+  const hasLowCores = Number.isFinite(cores) && cores > 0 && cores <= 4;
+
+  if (prefersReducedTransparency || saveData || (hasLowMem && hasLowCores)) {
+    return "lite";
+  }
+  if (prefersReducedMotion || hasLowMem || hasLowCores) {
+    return "balanced";
+  }
+  return "high";
+}
+
+export function resolveEffectiveGlassTier(glassQuality = "auto", detectOpts) {
+  const normalized = normalizeGlassQuality(glassQuality);
+  if (normalized === "auto") {
+    return detectGlassTier(detectOpts);
+  }
+  return normalized;
 }
 
 export function normalizeAccentColor(value) {
@@ -135,8 +214,10 @@ export function applyThemeToDocument({
   theme = "obsidian",
   surfaceStyle = "simple",
   glassIntensity = "balanced",
+  glassQuality = "auto",
   accentColor = "emerald",
   dynamicAccentHex = null,
+  artworkContrast = null,
 } = {}) {
   if (typeof document === "undefined") return "obsidian";
   const prefersDark =
@@ -148,16 +229,39 @@ export function applyThemeToDocument({
   const surface = normalizeSurfaceStyle(surfaceStyle);
   const intensity = normalizeGlassIntensity(glassIntensity);
   const intensityDef = GLASS_INTENSITIES.find((g) => g.id === intensity) || GLASS_INTENSITIES[1];
+  const effectiveTier = resolveEffectiveGlassTier(glassQuality);
   const accentTokens = resolveAccentTokens(accentColor, effective, dynamicAccentHex);
+
+  let blurPx = 0;
+  if (surface === "liquid") {
+    if (effectiveTier === "high") {
+      blurPx = intensityDef.blurPx;
+    } else if (effectiveTier === "balanced") {
+      blurPx = Math.min(10, intensityDef.blurPx);
+    } else {
+      blurPx = 0;
+    }
+  }
 
   const root = document.documentElement;
   root.dataset.theme = effective;
   root.dataset.surface = surface;
   root.dataset.glass = intensity;
+  root.dataset.glassTier = effectiveTier;
   root.style.colorScheme = effective === "light" ? "light" : "dark";
-  root.style.setProperty("--rb-blur", `${surface === "liquid" ? intensityDef.blurPx : 0}px`);
+  root.style.setProperty("--rb-blur", `${blurPx}px`);
   root.style.setProperty("--rb-primary", accentTokens.primary);
   root.style.setProperty("--rb-on-primary", accentTokens.onPrimary);
+
+  if (artworkContrast && typeof artworkContrast === "object") {
+    root.style.setProperty("--rb-scrim-alpha", String(artworkContrast.scrimAlpha ?? 0.4));
+    root.style.setProperty("--rb-glass-panel-alpha", String(artworkContrast.panelAlpha ?? 0.56));
+    root.style.setProperty("--rb-glass-dock-alpha", String(artworkContrast.dockAlpha ?? 0.64));
+  } else {
+    root.style.removeProperty("--rb-scrim-alpha");
+    root.style.removeProperty("--rb-glass-panel-alpha");
+    root.style.removeProperty("--rb-glass-dock-alpha");
+  }
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {

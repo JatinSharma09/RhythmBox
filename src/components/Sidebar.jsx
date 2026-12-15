@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { m } from "framer-motion";
 import {
@@ -16,6 +16,7 @@ import { FiLayers, FiSun, FiMoon, FiMonitor } from "react-icons/fi";
 import { usePlayerState } from "../context/PlayerContext";
 import { settingsManager } from "../services/settingsManager";
 import { getNextThemeInCycle, THEME_OPTIONS } from "../utils/theme";
+import { createPointerSheenHandler } from "../utils/pointerSheen";
 import { useToast } from "../context/ToastContext";
 import SafeImage from "./SafeImage";
 
@@ -26,6 +27,7 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const { playlists } = usePlayerState();
   const { addToast } = useToast();
+  const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
 
   useEffect(() => {
     return settingsManager.subscribe(setSettings);
@@ -88,7 +90,8 @@ const Sidebar = () => {
     <>
       {/* Full-Height Left Sidebar (Desktop & Tablet) */}
       <aside
-        className={`hidden md:flex flex-col h-full rb-panel border-r border-line relative z-40 transition-[width] duration-200 ease-out flex-shrink-0 ${
+        onPointerMove={handlePointerMove}
+        className={`hidden md:flex flex-col h-full rb-chrome rb-pointer-glass border-r border-line relative z-40 transition-[width] duration-200 ease-out flex-shrink-0 ${
           isCollapsed ? "w-[74px]" : "w-[236px]"
         }`}
       >
@@ -205,7 +208,7 @@ const Sidebar = () => {
                 : "Surface Style: Simple (click for Liquid Glass)"
             }
             aria-label="Toggle Surface Style"
-            className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl border transition-colors cursor-pointer ${
+            className={`w-full rb-glass-pill flex items-center gap-3 px-2.5 py-2 rounded-xl border transition-colors cursor-pointer ${
               isCollapsed ? "justify-center px-0" : "justify-between"
             } ${
               settings.surfaceStyle === "liquid"
@@ -237,7 +240,7 @@ const Sidebar = () => {
             onClick={handleCycleTheme}
             title={`Switch Theme (Current: ${currentThemeShort})`}
             aria-label="Switch Theme"
-            className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl bg-tint hover:bg-tint-hover border border-line text-ink-muted hover:text-ink transition-colors cursor-pointer ${
+            className={`w-full rb-glass-pill flex items-center gap-3 px-2.5 py-2 rounded-xl bg-tint hover:bg-tint-hover border border-line text-ink-muted hover:text-ink transition-colors cursor-pointer ${
               isCollapsed ? "justify-center px-0" : "justify-between"
             }`}
           >
@@ -259,7 +262,7 @@ const Sidebar = () => {
       {/* Mobile Native Floating Navigation Capsule */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed bottom-2 left-3 right-3 z-50 rb-dock rounded-2xl flex justify-around items-center px-1.5 py-1.5 md:hidden pb-safe"
+        className="fixed bottom-2 left-3 right-3 z-50 rb-dock rb-pointer-glass rounded-2xl flex justify-around items-center px-1.5 py-1.5 md:hidden pb-safe"
       >
         {navItems.map((item) => {
           const active = isActive(item.path);
