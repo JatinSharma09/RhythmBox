@@ -122,7 +122,7 @@ const EqualizerPanel = ({ compact = false, showHeader = true }) => {
               key={preset.id}
               type="button"
               onClick={() => handleSelectPreset(preset.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+              className={`rb-glass-pill min-h-[24px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
                 isSelected
                   ? "bg-primary text-on-primary border-primary shadow-sm"
                   : "bg-tint hover:bg-tint-hover text-ink-muted hover:text-ink border-line"

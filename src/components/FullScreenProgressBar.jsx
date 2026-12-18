@@ -50,7 +50,7 @@ const FullScreenProgressBar = ({ className = "" }) => {
     <div className={`w-full ${className}`}>
       <div className="relative h-7 flex items-center cursor-pointer group">
         {/* Pill Track */}
-        <div className="relative w-full h-3.5 rounded-full bg-white/18 backdrop-blur-sm overflow-hidden">
+        <div className="relative w-full h-3.5 rounded-full bg-white/18 overflow-hidden">
           <div
             className="absolute top-0 left-0 h-full bg-white/45 transition-none"
             style={{ width: `${clampedPct}%` }}

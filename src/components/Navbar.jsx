@@ -1,11 +1,13 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { MdSearch, MdSettings } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import { usePlayerDispatch } from "../context/PlayerContext";
+import { createPointerSheenHandler } from "../utils/pointerSheen";
 
 const Navbar = () => {
   const navigate = useNavigate();
   const { setIsCommandOpen } = usePlayerDispatch();
+  const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -15,7 +17,10 @@ const Navbar = () => {
   };
 
   return (
-    <header className="h-14 md:h-16 flex items-center justify-between gap-3 px-4 md:px-8 rb-panel border-b border-line/70 z-30 sticky top-0 transition-colors duration-200 flex-shrink-0">
+    <header
+      onPointerMove={handlePointerMove}
+      className="h-14 md:h-16 flex items-center justify-between gap-3 px-4 md:px-8 rb-chrome rb-pointer-glass border-b border-line/70 z-30 sticky top-0 transition-colors duration-200 flex-shrink-0"
+    >
       {/* Greeting (Desktop) / Compact Brand (Mobile) */}
       <div className="flex items-center md:flex-1 min-w-0 flex-shrink-0">
         <button
@@ -37,7 +42,7 @@ const Navbar = () => {
           type="button"
           onClick={() => setIsCommandOpen(true)}
           aria-label="Open quick search"
-          className="flex items-center justify-between gap-2 bg-tint hover:bg-tint-hover border border-line hover:border-line-strong rounded-full px-3.5 py-2 md:px-4 w-full transition-colors cursor-pointer group"
+          className="rb-glass-pill rb-pill-refract flex items-center justify-between gap-2 bg-tint hover:bg-tint-hover border border-line hover:border-line-strong rounded-full px-3.5 py-2 md:px-4 w-full transition-colors cursor-pointer group"
         >
           <span className="flex items-center gap-2 min-w-0">
             <MdSearch
@@ -64,7 +69,7 @@ const Navbar = () => {
           onClick={() => navigate("/settings")}
           aria-label="Settings"
           title="Settings"
-          className="md:hidden flex items-center justify-center w-9 h-9 rounded-full bg-tint hover:bg-tint-hover text-ink-muted hover:text-ink transition-colors border border-line cursor-pointer"
+          className="md:hidden rb-glass-pill rb-pill-refract flex items-center justify-center w-9 h-9 rounded-full bg-tint hover:bg-tint-hover text-ink-muted hover:text-ink transition-colors border border-line cursor-pointer"
         >
           <MdSettings size={18} />
         </button>

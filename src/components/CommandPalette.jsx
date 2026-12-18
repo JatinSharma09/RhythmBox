@@ -174,7 +174,7 @@ const CommandPalette = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
           onClick={() => setIsCommandOpen(false)}
-          className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-start justify-center pt-[10vh] px-4"
+          className="fixed inset-0 z-[80] bg-black/60 rb-modal-backdrop flex items-start justify-center pt-[10vh] px-4"
           role="dialog"
           aria-modal="true"
           aria-label="Quick Search & Navigation"
@@ -185,7 +185,7 @@ const CommandPalette = () => {
             exit={{ opacity: 0, scale: 0.96, y: -10 }}
             transition={{ type: "spring", stiffness: 360, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl rb-dock overflow-hidden text-ink"
+            className="w-full max-w-2xl rounded-3xl rb-dock rb-pointer-glass overflow-hidden text-ink"
           >
             <div className="flex items-center gap-3 px-5 py-4 border-b border-line">
               <FiSearch size={19} className="text-primary flex-shrink-0" />
@@ -247,7 +247,7 @@ const CommandPalette = () => {
                             aria-selected={isSelected}
                             onMouseEnter={() => setActiveIndex(routeIdx)}
                             onClick={() => closeAndNavigate(r.path)}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold text-ink transition-colors cursor-pointer ${
+                            className={`rb-glass-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold text-ink transition-colors cursor-pointer ${
                               isSelected
                                 ? "bg-tint-hover border-primary/50 ring-1 ring-primary/40"
                                 : "bg-tint hover:bg-tint-hover border-line"

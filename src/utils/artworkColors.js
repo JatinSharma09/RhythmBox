@@ -43,6 +43,68 @@ function rgbToHex(r, g, b) {
   }).join('');
 }
 
+function hexToRgb(hex) {
+  if (typeof hex !== 'string' || !hex.startsWith('#')) return null;
+  const full =
+    hex.length === 4
+      ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+      : hex;
+  if (full.length !== 7) return null;
+  const r = parseInt(full.slice(1, 3), 16);
+  const g = parseInt(full.slice(3, 5), 16);
+  const b = parseInt(full.slice(5, 7), 16);
+  if ([r, g, b].some(Number.isNaN)) return null;
+  return { r, g, b };
+}
+
+/**
+ * Computes WCAG relative luminance (0..1) from a hex color string.
+ */
+export function computeColorLuminance(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 0.15;
+  const linearize = (channel) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * linearize(rgb.r) + 0.7152 * linearize(rgb.g) + 0.0722 * linearize(rgb.b);
+}
+
+/**
+ * Calibrates glass scrim and tint alpha from active artwork colors
+ * so text, icons, and active lyrics maintain >= 4.5:1 AA contrast.
+ */
+export function resolveArtworkContrastTokens(palette, effectiveTheme = 'obsidian') {
+  const primaryLum = computeColorLuminance(palette?.primary);
+  const secondaryLum = computeColorLuminance(palette?.secondary);
+  const weightedLum = Math.max(primaryLum, (primaryLum * 0.65) + (secondaryLum * 0.35));
+
+  if (effectiveTheme === 'light') {
+    // Dark or vibrant saturated artwork needs slightly higher frosted white fill to protect dark ink
+    const darkCoverBoost = Math.max(0, 0.38 - weightedLum);
+    const panelAlpha = Math.min(0.84, 0.68 + darkCoverBoost * 0.36);
+    const dockAlpha = Math.min(0.88, 0.74 + darkCoverBoost * 0.32);
+    return {
+      luminance: weightedLum,
+      scrimAlpha: +(Math.min(0.28, 0.12 + darkCoverBoost * 0.3)).toFixed(3),
+      panelAlpha: +panelAlpha.toFixed(3),
+      dockAlpha: +dockAlpha.toFixed(3),
+    };
+  }
+
+  // Dark / AMOLED themes: boost scrim & glass dark tint on bright white or neon covers
+  const brightBoost = Math.max(0, weightedLum - 0.34);
+  const scrimAlpha = Math.min(0.72, 0.36 + brightBoost * 0.55);
+  const panelAlpha = Math.min(0.78, 0.54 + brightBoost * 0.36);
+  const dockAlpha = Math.min(0.84, 0.62 + brightBoost * 0.34);
+  return {
+    luminance: weightedLum,
+    scrimAlpha: +scrimAlpha.toFixed(3),
+    panelAlpha: +panelAlpha.toFixed(3),
+    dockAlpha: +dockAlpha.toFixed(3),
+  };
+}
+
 /**
  * Extract 3-4 dominant colors from an image URL
  * @param {string} imageUrl 

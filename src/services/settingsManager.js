@@ -9,6 +9,7 @@ import {
   normalizeTheme,
   normalizeSurfaceStyle,
   normalizeGlassIntensity,
+  normalizeGlassQuality,
   normalizeAccentColor,
 } from "../utils/theme";
 
@@ -28,6 +29,7 @@ const STORAGE_KEYS = {
   THEME: "rhythmbox_theme",
   SURFACE_STYLE: "rhythmbox_surface_style",
   GLASS_INTENSITY: "rhythmbox_glass_intensity",
+  GLASS_QUALITY: "rhythmbox_glass_quality",
   ACCENT_COLOR: "rhythmbox_accent_color",
 };
 
@@ -126,6 +128,7 @@ const DEFAULT_SETTINGS = {
   theme: "obsidian", // 'obsidian' | 'amoled' | 'light' | 'system'
   surfaceStyle: "simple", // 'simple' | 'liquid'
   glassIntensity: "balanced", // 'subtle' | 'balanced' | 'deep'
+  glassQuality: "auto", // 'auto' | 'high' | 'balanced' | 'lite'
   accentColor: "emerald", // 'emerald' | 'cobalt' | 'violet' | 'rose' | 'cyan' | 'amber' | 'adaptive'
 };
 
@@ -191,6 +194,7 @@ class SettingsManager {
       const theme = normalizeTheme(localStorage.getItem(STORAGE_KEYS.THEME));
       const surfaceStyle = normalizeSurfaceStyle(localStorage.getItem(STORAGE_KEYS.SURFACE_STYLE));
       const glassIntensity = normalizeGlassIntensity(localStorage.getItem(STORAGE_KEYS.GLASS_INTENSITY));
+      const glassQuality = normalizeGlassQuality(localStorage.getItem(STORAGE_KEYS.GLASS_QUALITY));
       const accentColor = normalizeAccentColor(localStorage.getItem(STORAGE_KEYS.ACCENT_COLOR));
 
       return {
@@ -210,6 +214,7 @@ class SettingsManager {
         theme,
         surfaceStyle,
         glassIntensity,
+        glassQuality,
         accentColor,
       };
     } catch {
@@ -288,6 +293,9 @@ class SettingsManager {
           break;
         case "glassIntensity":
           localStorage.setItem(STORAGE_KEYS.GLASS_INTENSITY, normalizeGlassIntensity(value));
+          break;
+        case "glassQuality":
+          localStorage.setItem(STORAGE_KEYS.GLASS_QUALITY, normalizeGlassQuality(value));
           break;
         case "accentColor":
           localStorage.setItem(STORAGE_KEYS.ACCENT_COLOR, normalizeAccentColor(value));

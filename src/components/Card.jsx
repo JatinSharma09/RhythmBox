@@ -67,7 +67,7 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
       <>
         <div
           {...getInteractiveProps(handlePlay, `Play ${displayTitle} by ${song.artist}`)}
-          className={`flex items-center gap-3 p-2 rounded-2xl rb-card transition-all cursor-pointer group ${
+          className={`flex items-center gap-3 p-2 rounded-2xl rb-card transition-[transform,background-color,border-color,box-shadow] cursor-pointer group ${
             isActive ? "border-primary/45 bg-primary/10" : "hover:bg-tint-hover"
           }`}
           onClick={handlePlay}
@@ -161,7 +161,7 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
 
           {isActive && (
-            <span className="absolute bottom-2.5 left-2.5 px-2 py-1 rounded-full bg-black/75 backdrop-blur-md text-primary flex items-center gap-1 text-[10px] font-bold">
+            <span className="absolute bottom-2.5 left-2.5 px-2 py-1 rounded-full bg-black/80 text-primary flex items-center gap-1 text-[10px] font-bold">
               <LivingEqualizer isPlaying={isPlaying} className="h-2.5 w-3" />
             </span>
           )}

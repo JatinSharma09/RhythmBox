@@ -226,6 +226,7 @@ const MicroLavaCanvas = ({ palette, isAnimated }) => {
 const AppleMusicBackground = ({
   currentSong,
   isPlaying = true,
+  isOverlayOpen = false,
   mode = "static-ambient",
   className = "",
 }) => {
@@ -236,12 +237,31 @@ const AppleMusicBackground = ({
     glow: "rgba(59, 130, 246, 0.45)",
   });
   const [washUrl, setWashUrl] = useState(null);
+  const [glassTier, setGlassTier] = useState(() =>
+    typeof document !== "undefined"
+      ? document.documentElement.dataset.glassTier || "high"
+      : "high"
+  );
   const [isTabVisible, setIsTabVisible] = useState(
     typeof document !== "undefined" ? document.visibilityState !== "hidden" : true
   );
 
   const imageUrl = currentSong?.image || "";
   const trackKey = (currentSong?.title || "") + (currentSong?.artist || "");
+
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+      return undefined;
+    }
+    const root = document.documentElement;
+    const syncTier = () => {
+      setGlassTier(root.dataset.glassTier || "high");
+    };
+    syncTier();
+    const observer = new MutationObserver(syncTier);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-glass-tier"] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
@@ -255,8 +275,15 @@ const AppleMusicBackground = ({
     };
   }, [imageUrl, trackKey]);
 
+  const effectiveMode =
+    glassTier === "lite"
+      ? "lite-solid"
+      : glassTier === "balanced" && mode !== "minimal-dark"
+      ? "static-ambient"
+      : mode;
+
   useEffect(() => {
-    if (mode !== "artwork-wash") return undefined;
+    if (effectiveMode !== "artwork-wash") return undefined;
     let isCancelled = false;
     const cacheKey = `${imageUrl}::${palette.primary}::${palette.secondary}`;
     buildArtworkWashDataUrl(imageUrl, palette, cacheKey).then((url) => {
@@ -267,7 +294,7 @@ const AppleMusicBackground = ({
     return () => {
       isCancelled = true;
     };
-  }, [mode, imageUrl, palette]);
+  }, [effectiveMode, imageUrl, palette]);
 
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
@@ -278,7 +305,7 @@ const AppleMusicBackground = ({
     return () => document.removeEventListener("visibilitychange", onVisChange);
   }, []);
 
-  const isAnimated = isPlaying && isTabVisible;
+  const isAnimated = isPlaying && isTabVisible && !isOverlayOpen && glassTier === "high";
   const playState = isAnimated ? "running" : "paused";
 
   const staticGradient = [
@@ -287,15 +314,24 @@ const AppleMusicBackground = ({
     `radial-gradient(ellipse 90% 75% at 48% 92%, ${hexToRgba(palette.accent, 0.54)} 0%, ${hexToRgba(palette.accent, 0.12)} 50%, transparent 76%)`,
   ].join(", ");
 
+  const liteSolidTint = `linear-gradient(155deg, ${hexToRgba(palette.primary, 0.42)} 0%, ${hexToRgba(palette.secondary, 0.28)} 52%, #09090B 100%)`;
+
   return (
     <div
       aria-hidden="true"
-      data-bg-mode={mode}
+      data-bg-mode={effectiveMode}
       className={`absolute inset-0 overflow-hidden pointer-events-none select-none bg-[#09090B] ${className}`}
     >
-      {mode === "artwork-wash" && (
+      {effectiveMode === "lite-solid" && (
         <div
-          className="absolute -inset-[12%] will-change-transform transition-all duration-700"
+          className="absolute inset-0 transition-colors duration-500"
+          style={{ background: liteSolidTint }}
+        />
+      )}
+
+      {effectiveMode === "artwork-wash" && (
+        <div
+          className="absolute -inset-[12%] transition-opacity duration-700"
           style={{
             backgroundImage: washUrl ? `url("${washUrl}")` : staticGradient,
             backgroundSize: "cover",
@@ -306,21 +342,21 @@ const AppleMusicBackground = ({
         />
       )}
 
-      {mode === "micro-lava" && (
+      {effectiveMode === "micro-lava" && (
         <MicroLavaCanvas palette={palette} isAnimated={isAnimated} />
       )}
 
-      {mode === "static-ambient" && (
+      {effectiveMode === "static-ambient" && (
         <div
-          className="absolute inset-0 transition-all duration-700"
+          className="absolute inset-0 transition-opacity duration-700"
           style={{ backgroundImage: staticGradient }}
         />
       )}
 
-      {mode === "apple-music" && (
+      {effectiveMode === "apple-music" && (
         <>
           <div
-            className="absolute -top-[18%] -left-[18%] w-[95vw] h-[95vw] max-w-[780px] max-h-[780px] rounded-full will-change-transform transition-opacity duration-700"
+            className="absolute -top-[18%] -left-[18%] w-[95vw] h-[95vw] max-w-[780px] max-h-[780px] rounded-full transition-opacity duration-700"
             style={{
               background: `radial-gradient(circle, ${hexToRgba(palette.primary, 0.56)} 0%, ${hexToRgba(palette.primary, 0.18)} 38%, transparent 70%)`,
               animation: "rbFluidOrb1 28s ease-in-out infinite",
@@ -329,7 +365,7 @@ const AppleMusicBackground = ({
           />
 
           <div
-            className="absolute top-[2%] -right-[20%] w-[90vw] h-[90vw] max-w-[740px] max-h-[740px] rounded-full will-change-transform transition-opacity duration-700"
+            className="absolute top-[2%] -right-[20%] w-[90vw] h-[90vw] max-w-[740px] max-h-[740px] rounded-full transition-opacity duration-700"
             style={{
               background: `radial-gradient(circle, ${hexToRgba(palette.secondary, 0.5)} 0%, ${hexToRgba(palette.secondary, 0.16)} 40%, transparent 70%)`,
               animation: "rbFluidOrb2 34s ease-in-out infinite",
@@ -338,7 +374,7 @@ const AppleMusicBackground = ({
           />
 
           <div
-            className="absolute -bottom-[22%] left-[8%] w-[100vw] h-[100vw] max-w-[820px] max-h-[820px] rounded-full will-change-transform transition-opacity duration-700"
+            className="absolute -bottom-[22%] left-[8%] w-[100vw] h-[100vw] max-w-[820px] max-h-[820px] rounded-full transition-opacity duration-700"
             style={{
               background: `radial-gradient(circle, ${hexToRgba(palette.accent, 0.48)} 0%, ${hexToRgba(palette.accent, 0.14)} 42%, transparent 72%)`,
               animation: "rbFluidOrb3 40s ease-in-out infinite",
@@ -348,8 +384,14 @@ const AppleMusicBackground = ({
         </>
       )}
 
-      {/* Contrast Vignette Overlay for Sharp Readability */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-black/70" />
+      {/* Artwork-aware Contrast Vignette Overlay for >= 4.5:1 Readability */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(0, 0, 0, var(--rb-scrim-alpha, 0.36)) 0%, rgba(0, 0, 0, calc(var(--rb-scrim-alpha, 0.36) * 0.68)) 48%, rgba(0, 0, 0, 0.76) 100%)",
+        }}
+      />
     </div>
   );
 };

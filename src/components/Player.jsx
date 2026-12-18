@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePlayerState, usePlayerDispatch } from "../context/PlayerContext";
 import { useToast } from "../context/ToastContext";
@@ -8,6 +8,7 @@ import PlayerProgressBar from "./PlayerProgressBar";
 import LivingEqualizer from "./LivingEqualizer";
 import SafeImage from "./SafeImage";
 import { getInteractiveProps } from "../utils/a11y";
+import { createPointerSheenHandler } from "../utils/pointerSheen";
 import {
   MdShuffle,
   MdRepeat,
@@ -61,6 +62,7 @@ const Player = () => {
   } = usePlayerDispatch();
 
   const [queueOpen, setQueueOpen] = useState(false);
+  const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
   const [downloadSnapshot, setDownloadSnapshot] = useState(() =>
     offlineDownloads.getSnapshot()
   );
@@ -195,7 +197,10 @@ const Player = () => {
         )}
 
         {/* Floating Capsule Dock (Simple Solid or Liquid Glass) */}
-        <div className="pointer-events-auto max-w-6xl mx-auto rounded-2xl rb-dock overflow-hidden transition-all duration-200">
+        <div
+          onPointerMove={handlePointerMove}
+          className="pointer-events-auto max-w-6xl mx-auto rounded-2xl rb-dock rb-pointer-glass overflow-hidden transition-[opacity,transform] duration-200"
+        >
           {/* Mobile Miniplayer Capsule */}
           <div
             className="md:hidden flex flex-col cursor-pointer"
@@ -205,7 +210,7 @@ const Player = () => {
           >
             <PlayerProgressBar edgeOnly />
             <div className="flex items-center gap-3 p-2.5">
-              <div className="relative h-11 w-11 rounded-xl overflow-hidden shadow-md flex-shrink-0 bg-tint">
+              <div className="relative h-11 w-11 rounded-lg overflow-hidden shadow-md flex-shrink-0 bg-tint">
                 <SafeImage
                   src={currentSong?.image}
                   alt={currentSong?.title ? `${cleanTitle(currentSong.title)} cover` : "Song cover"}
@@ -278,7 +283,7 @@ const Player = () => {
                   height="52"
                   iconSize={20}
                   decoding="async"
-                  className={`h-13 w-13 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform duration-200 bg-tint ${
+                  className={`h-13 w-13 rounded-lg object-cover shadow-md group-hover:scale-105 transition-transform duration-200 bg-tint ${
                     isPlaying ? "ring-2 ring-primary/40" : ""
                   }`}
                 />
@@ -389,7 +394,7 @@ const Player = () => {
                 <button
                   type="button"
                   onClick={playPreviousSong}
-                  className="text-ink-muted hover:text-ink hover:scale-110 transition-all cursor-pointer"
+                  className="rb-glass-pill text-ink-muted hover:text-ink hover:scale-110 transition-transform cursor-pointer"
                   aria-label="Previous song"
                 >
                   <MdSkipPrevious size={28} />
@@ -398,7 +403,7 @@ const Player = () => {
                 <button
                   type="button"
                   onClick={togglePlayPause}
-                  className="w-10 h-10 bg-ink text-background rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shadow-md cursor-pointer"
+                  className="rb-glass-pill w-10 h-10 bg-ink text-background rounded-full flex items-center justify-center hover:scale-105 transition-transform shadow-md cursor-pointer"
                   aria-label={isPlaying ? "Pause" : "Play"}
                 >
                   {isPlaying ? (
@@ -411,7 +416,7 @@ const Player = () => {
                 <button
                   type="button"
                   onClick={playNextSong}
-                  className="text-ink-muted hover:text-ink hover:scale-110 transition-all cursor-pointer"
+                  className="rb-glass-pill text-ink-muted hover:text-ink hover:scale-110 transition-transform cursor-pointer"
                   aria-label="Next song"
                 >
                   <MdSkipNext size={28} />
@@ -441,7 +446,7 @@ const Player = () => {
                 type="button"
                 onClick={handleCycleSpeed}
                 title="Playback speed"
-                className="hidden xl:inline-flex px-2.5 py-1 rounded-full bg-tint hover:bg-tint-hover border border-line text-[11px] font-mono font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer tabular-nums"
+                className="hidden xl:inline-flex min-h-[24px] items-center rb-glass-pill rb-pill-refract px-2.5 py-1 rounded-full bg-tint hover:bg-tint-hover border border-line text-[11px] font-mono font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer tabular-nums"
               >
                 {playbackSpeed || 1}x
               </button>

@@ -115,7 +115,7 @@ const PlaylistCard = ({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
 
         {badge && (
-          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-[10px] font-bold text-primary border border-primary/40">
+          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/80 text-[10px] font-bold text-primary border border-primary/40">
             {badge}
           </span>
         )}
