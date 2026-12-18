@@ -385,7 +385,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={() => setEqOpen(false)}
-                    className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-black/60 rb-modal-backdrop flex items-center justify-center p-4"
                   >
                     <m.div
                       initial={{ opacity: 0, scale: 0.95, y: 12 }}

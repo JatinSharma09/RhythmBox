@@ -696,7 +696,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
       {showUploadModal && (
         <div
           onClick={() => setShowUploadModal(false)}
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 rb-modal-backdrop flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

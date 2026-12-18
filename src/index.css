@@ -268,6 +268,23 @@
   background: var(--rb-glass-lite-dock);
 }
 
+/* Soft tier-aware backdrop blur behind single open modal dialogs (zero blur on Lite tier) */
+[data-surface="liquid"][data-glass-tier="high"] .rb-modal-backdrop {
+  -webkit-backdrop-filter: blur(6px) saturate(115%);
+  backdrop-filter: blur(6px) saturate(115%);
+}
+
+[data-surface="liquid"][data-glass-tier="balanced"] .rb-modal-backdrop,
+[data-surface="simple"]:not([data-glass-tier="lite"]) .rb-modal-backdrop {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+[data-glass-tier="lite"] .rb-modal-backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Directional optical specular rim via ::before mask-composite */
 [data-surface="liquid"] .rb-dock::before,
 [data-surface="liquid"] .rb-chrome::before,

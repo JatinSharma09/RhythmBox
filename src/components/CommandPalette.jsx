@@ -174,7 +174,7 @@ const CommandPalette = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
           onClick={() => setIsCommandOpen(false)}
-          className="fixed inset-0 z-[80] bg-black/65 flex items-start justify-center pt-[10vh] px-4"
+          className="fixed inset-0 z-[80] bg-black/60 rb-modal-backdrop flex items-start justify-center pt-[10vh] px-4"
           role="dialog"
           aria-modal="true"
           aria-label="Quick Search & Navigation"
