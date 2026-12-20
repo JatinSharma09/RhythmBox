@@ -331,7 +331,7 @@ const AppleMusicBackground = ({
 
       {effectiveMode === "artwork-wash" && (
         <div
-          className="absolute -inset-[12%] transition-opacity duration-700"
+          className="rb-ambient-loop absolute -inset-[12%] transition-opacity duration-700"
           style={{
             backgroundImage: washUrl ? `url("${washUrl}")` : staticGradient,
             backgroundSize: "cover",
@@ -356,7 +356,7 @@ const AppleMusicBackground = ({
       {effectiveMode === "apple-music" && (
         <>
           <div
-            className="absolute -top-[18%] -left-[18%] w-[95vw] h-[95vw] max-w-[780px] max-h-[780px] rounded-full transition-opacity duration-700"
+            className="rb-ambient-loop absolute -top-[18%] -left-[18%] w-[95vw] h-[95vw] max-w-[780px] max-h-[780px] rounded-full transition-opacity duration-700"
             style={{
               background: `radial-gradient(circle, ${hexToRgba(palette.primary, 0.56)} 0%, ${hexToRgba(palette.primary, 0.18)} 38%, transparent 70%)`,
               animation: "rbFluidOrb1 28s ease-in-out infinite",
@@ -365,7 +365,7 @@ const AppleMusicBackground = ({
           />
 
           <div
-            className="absolute top-[2%] -right-[20%] w-[90vw] h-[90vw] max-w-[740px] max-h-[740px] rounded-full transition-opacity duration-700"
+            className="rb-ambient-loop absolute top-[2%] -right-[20%] w-[90vw] h-[90vw] max-w-[740px] max-h-[740px] rounded-full transition-opacity duration-700"
             style={{
               background: `radial-gradient(circle, ${hexToRgba(palette.secondary, 0.5)} 0%, ${hexToRgba(palette.secondary, 0.16)} 40%, transparent 70%)`,
               animation: "rbFluidOrb2 34s ease-in-out infinite",
@@ -374,7 +374,7 @@ const AppleMusicBackground = ({
           />
 
           <div
-            className="absolute -bottom-[22%] left-[8%] w-[100vw] h-[100vw] max-w-[820px] max-h-[820px] rounded-full transition-opacity duration-700"
+            className="rb-ambient-loop absolute -bottom-[22%] left-[8%] w-[100vw] h-[100vw] max-w-[820px] max-h-[820px] rounded-full transition-opacity duration-700"
             style={{
               background: `radial-gradient(circle, ${hexToRgba(palette.accent, 0.48)} 0%, ${hexToRgba(palette.accent, 0.14)} 42%, transparent 72%)`,
               animation: "rbFluidOrb3 40s ease-in-out infinite",

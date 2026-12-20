@@ -195,7 +195,7 @@ const Playlists = () => {
         <button
           type="button"
           onClick={() => setShowCreateModal((prev) => !prev)}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary hover:opacity-90 text-on-primary font-bold text-sm shadow-lg shadow-primary/20 transition-all cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary hover:opacity-90 text-on-primary font-bold text-sm shadow-lg shadow-primary/20 transition-[opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer self-start sm:self-auto"
         >
           {showCreateModal ? <MdClose size={18} /> : <MdAdd size={18} />}
           {showCreateModal ? "Cancel" : "New Playlist"}

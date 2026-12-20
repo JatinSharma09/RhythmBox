@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { AnimatePresence, m } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { FiSearch, FiX, FiArrowRight, FiDisc, FiUser, FiMusic } from "react-icons/fi";
 import { FaPlay } from "react-icons/fa6";
@@ -165,28 +164,20 @@ const CommandPalette = () => {
     setIsCommandOpen(false);
   };
 
+  if (!isCommandOpen) return null;
+
   return (
-    <AnimatePresence>
-      {isCommandOpen && (
-        <m.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          onClick={() => setIsCommandOpen(false)}
-          className="fixed inset-0 z-[80] bg-black/60 rb-modal-backdrop flex items-start justify-center pt-[10vh] px-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Quick Search & Navigation"
-        >
-          <m.div
-            initial={{ opacity: 0, scale: 0.96, y: -10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: -10 }}
-            transition={{ type: "spring", stiffness: 360, damping: 30 }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl rb-dock rb-pointer-glass overflow-hidden text-ink"
-          >
+    <div
+      onClick={() => setIsCommandOpen(false)}
+      className="fixed inset-0 z-[80] bg-black/60 rb-modal-backdrop flex items-start justify-center pt-[10vh] px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick Search & Navigation"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl rounded-3xl rb-dock rb-pointer-glass overflow-hidden text-ink"
+      >
             <div className="flex items-center gap-3 px-5 py-4 border-b border-line">
               <FiSearch size={19} className="text-primary flex-shrink-0" />
               <input
@@ -495,10 +486,8 @@ const CommandPalette = () => {
                 </div>
               )}
             </div>
-          </m.div>
-        </m.div>
-      )}
-    </AnimatePresence>
+          </div>
+        </div>
   );
 };
 

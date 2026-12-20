@@ -7,6 +7,7 @@ import {
   normalizeAccentColor,
   detectGlassTier,
   resolveEffectiveGlassTier,
+  resolveEffectiveMotionTier,
   GLASS_INTENSITIES,
   resolveEffectiveTheme,
   resolveAccentTokens,
@@ -89,6 +90,22 @@ describe("theme & customization utilities", () => {
 
     expect(resolveEffectiveGlassTier("balanced", { navigatorObj: { deviceMemory: 16 } })).toBe("balanced");
     expect(resolveEffectiveGlassTier("lite", { navigatorObj: { deviceMemory: 16 } })).toBe("lite");
+  });
+
+  it("syncs motion tier with glass tier and prefers-reduced-motion", () => {
+    const mkMatchMedia = (active = []) => (query) => ({
+      matches: active.includes(query),
+    });
+
+    expect(resolveEffectiveMotionTier("high", mkMatchMedia([]))).toBe("high");
+    expect(resolveEffectiveMotionTier("balanced", mkMatchMedia([]))).toBe("balanced");
+    expect(resolveEffectiveMotionTier("lite", mkMatchMedia([]))).toBe("lite");
+    expect(
+      resolveEffectiveMotionTier("high", mkMatchMedia(["(prefers-reduced-motion: reduce)"]))
+    ).toBe("lite");
+    expect(
+      resolveEffectiveMotionTier("balanced", mkMatchMedia(["(prefers-reduced-motion: reduce)"]))
+    ).toBe("lite");
   });
 
   it("computes artwork luminance and adaptive AA scrim tokens", () => {

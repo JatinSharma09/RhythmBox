@@ -139,7 +139,7 @@ const Downloads = () => {
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 onClick={handlePlayAll}
-                className="flex items-center gap-2 bg-primary hover:opacity-90 text-on-primary px-5 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-all cursor-pointer"
+                className="flex items-center gap-2 bg-primary hover:opacity-90 text-on-primary px-5 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-primary/20 transition-[opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
               >
                 <MdPlayArrow size={20} />
                 Play Offline
@@ -197,8 +197,8 @@ const Downloads = () => {
                   </div>
                   <div className="h-1.5 w-full bg-tint-hover rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-primary transition-all duration-200 rounded-full"
-                      style={{ width: `${progress}%` }}
+                      className="h-full w-full bg-primary origin-left transition-transform duration-[var(--dur-base)] ease-[var(--ease-snappy)] rounded-full"
+                      style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress / 100))})` }}
                     />
                   </div>
                 </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { AnimatePresence, m } from 'framer-motion';
 import audioEngine from '../services/audioEngine';
 import useLyrics from '../hooks/useLyrics';
 import { activeLineIndex, isRtlText } from '../services/lyrics/parser';
@@ -563,7 +564,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
               </button>
               <button
                 onClick={() => setShowUploadModal(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-primary text-black text-xs font-bold transition-all hover:bg-green-400"
+                className="px-3.5 py-1.5 rounded-xl bg-primary text-black text-xs font-bold transition-colors hover:bg-green-400"
               >
                 Add Lyrics
               </button>
@@ -584,7 +585,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
 
         {/* Synchronized Lyrics List (Apple Music Typography & Blur) */}
         {lyrics?.isSynced && lyrics.lines && lyrics.lines.length > 0 && (
-          <div className={`space-y-5 md:space-y-6 pb-28 ${isCompact ? 'text-center' : 'text-center md:text-left'} transition-all duration-300`}>
+          <div className={`space-y-5 md:space-y-6 pb-28 ${isCompact ? 'text-center' : 'text-center md:text-left'}`}>
             {linesToRender.map(({ line, idx }) => {
               const isActive = idx === currentLineIndex;
               const isHovered = idx === hoveredLineIndex;
@@ -615,19 +616,28 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                   onTouchEnd={() => setHoveredLineIndex(-1)}
                   dir={isRtl ? 'rtl' : 'ltr'}
                   style={{
-                    fontSize: `${((isActive ? (isCompact ? 1.35 : 1.95) : (isCompact ? 1.05 : 1.3)) * fontScale).toFixed(2)}rem`,
+                    fontSize: `${((isCompact ? 1.18 : 1.55) * fontScale).toFixed(2)}rem`,
                     lineHeight: 1.45,
-                    filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                    transition: 'filter 0.22s ease, opacity 0.22s ease, transform 0.22s ease, font-size 0.18s ease',
+                    filter:
+                      blurPx > 0 &&
+                      typeof document !== 'undefined' &&
+                      document.documentElement.dataset.motionTier === 'high'
+                        ? `blur(${Math.min(blurPx, 2.5)}px)`
+                        : 'none',
+                    transform: isActive ? 'scale(1.06)' : isHovered ? 'scale(1.02)' : 'scale(0.96)',
+                    transition:
+                      'opacity var(--dur-base) var(--ease-snappy), transform var(--dur-base) var(--ease-spring)',
                   }}
-                  className={`cursor-pointer select-none py-1.5 md:py-2.5 transition-all duration-200 ${
+                  className={`cursor-pointer select-none py-1.5 md:py-2.5 origin-center ${
+                    isCompact ? 'md:origin-center' : 'md:origin-left'
+                  } ${
                     line.isBackground ? 'italic' : ''
                   } ${
                     isActive
-                      ? 'text-white font-extrabold scale-[1.02] origin-left opacity-100 drop-shadow-[0_2px_24px_rgba(255,255,255,0.4)]'
+                      ? 'text-white font-extrabold opacity-100 drop-shadow-[0_2px_20px_rgba(255,255,255,0.35)]'
                       : isHovered
-                      ? 'text-white font-bold opacity-100 scale-[1.01]'
-                      : 'text-white/60 opacity-60 font-semibold hover:opacity-100'
+                      ? 'text-white font-bold opacity-100'
+                      : 'text-white/60 opacity-55 font-semibold hover:opacity-95'
                   }`}
                 >
                   {/* Word-by-Word Mode with Progressive Background Gradient Clip */}
@@ -643,7 +653,7 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
                             WebkitBackgroundClip: 'text',
                             WebkitTextFillColor: 'transparent',
                           }}
-                          className={`inline-block mr-[0.28em] transition-all duration-75 ${
+                          className={`inline-block mr-[0.28em] transition-opacity duration-[var(--dur-instant)] ${
                             syl.appendToPrevious ? '-ml-[0.2em]' : ''
                           }`}
                         >
@@ -677,20 +687,33 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
       </div>
 
       {/* Floating Manual Scroll Resume Pill */}
-      {lyrics?.isSynced && isUserScrolling && (
-        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20">
-          <button
-            onClick={() => {
-              setIsUserScrolling(false);
-              scrollToActiveLine(currentLineIndex);
+      <AnimatePresence>
+        {lyrics?.isSynced && isUserScrolling && (
+          <m.div
+            initial={{ opacity: 0, transform: "translate3d(-50%, 12px, 0) scale(0.95)" }}
+            animate={{ opacity: 1, transform: "translate3d(-50%, 0, 0) scale(1)" }}
+            exit={{
+              opacity: 0,
+              transform: "translate3d(-50%, 10px, 0) scale(0.95)",
+              transition: { duration: 0.14, ease: [0.4, 0, 1, 1] },
             }}
-            className="flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-black font-bold text-xs shadow-2xl hover:scale-105 active:scale-95 transition-all"
+            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+            className="absolute bottom-5 left-1/2 z-20"
           >
-            <MdSync className="h-4 w-4 animate-spin" />
-            <span>Resume Auto-Scroll</span>
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => {
+                setIsUserScrolling(false);
+                scrollToActiveLine(currentLineIndex);
+              }}
+              className="rb-pressable flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-black font-bold text-xs shadow-2xl cursor-pointer"
+            >
+              <MdSync className="h-4 w-4" />
+              <span>Sync to active line</span>
+            </button>
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* Upload/Paste Custom Lyrics Modal */}
       {showUploadModal && (

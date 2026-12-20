@@ -26,9 +26,16 @@ const Navbar = () => {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="md:hidden flex items-center gap-1.5 font-display font-extrabold text-base text-ink tracking-tight cursor-pointer whitespace-nowrap"
+          className="md:hidden flex items-center gap-2 font-display font-extrabold text-base text-ink tracking-tight cursor-pointer whitespace-nowrap"
         >
-          <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
+          <img
+            src="/favicon.svg"
+            alt=""
+            width="24"
+            height="24"
+            decoding="async"
+            className="w-6 h-6 rounded-lg flex-shrink-0"
+          />
           <span>RhythmBox</span>
         </button>
         <h1 className="hidden md:block text-xl lg:text-2xl font-display font-bold text-ink tracking-tight truncate">

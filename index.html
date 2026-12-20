@@ -87,11 +87,15 @@
           var primaryHex = effective === "light" ? aDef[1] : aDef[0];
           var onPrimaryHex = effective === "light" ? aDef[3] : aDef[2];
 
+          var reducedMotionPref = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var motionTier = (reducedMotionPref || tier === "lite") ? "lite" : (tier === "balanced" ? "balanced" : "high");
+
           var root = document.documentElement;
           root.dataset.theme = effective;
           root.dataset.surface = surface;
           root.dataset.glass = intensity;
           root.dataset.glassTier = tier;
+          root.dataset.motionTier = motionTier;
           root.style.colorScheme = effective === "light" ? "light" : "dark";
           root.style.setProperty("--rb-blur", blurPx + "px");
           root.style.setProperty("--rb-primary", primaryHex);

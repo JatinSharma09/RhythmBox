@@ -156,7 +156,7 @@ const Home = () => {
       {/* Subtle Ambient Aura Wash in Liquid Glass Mode */}
       {surfaceStyle === "liquid" && (
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-60 transition-all duration-700"
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-60 transition-opacity duration-500"
           style={{
             background: `radial-gradient(ellipse 80% 90% at 25% 0%, ${auraGlow}, transparent 72%)`,
           }}

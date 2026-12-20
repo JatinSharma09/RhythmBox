@@ -1,4 +1,5 @@
-import React, { useMemo, useSyncExternalStore } from "react";
+import React, { useMemo, useRef, useEffect, useSyncExternalStore } from "react";
+import { AnimatePresence, m } from "framer-motion";
 import {
   DndContext,
   closestCenter,
@@ -26,6 +27,7 @@ import offlineDownloads from "../services/offlineDownloads";
 import SafeImage from "./SafeImage";
 import LivingEqualizer from "./LivingEqualizer";
 import { getInteractiveProps } from "../utils/a11y";
+import { rubberBand, EASE_OUT_BEZIER, EASE_DRAWER_BEZIER, EASE_EXIT_BEZIER } from "../utils/motion";
 
 const SortableQueueRow = ({
   item,
@@ -46,10 +48,13 @@ const SortableQueueRow = ({
     isDragging,
   } = useSortable({ id: `${item.id}-${idx}` });
 
+  const combinedTransform = CSS.Transform.toString(transform);
   const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.55 : 1,
+    transform: isDragging
+      ? `${combinedTransform ? `${combinedTransform} ` : ""}scale(1.02)`
+      : combinedTransform,
+    transition: transition || "transform var(--dur-fast) var(--ease-spring)",
+    opacity: isDragging ? 0.92 : 1,
     zIndex: isDragging ? 20 : 1,
   };
 
@@ -126,6 +131,7 @@ const SortableQueueRow = ({
 };
 
 const PlayerQueueDrawer = ({
+  isOpen = true,
   queue,
   currentSongIndex,
   isPlaying,
@@ -140,6 +146,46 @@ const PlayerQueueDrawer = ({
     offlineDownloads.subscribeDownloadedIds,
     offlineDownloads.getDownloadedIdsSnapshot
   );
+
+  const sheetRef = useRef(null);
+  const swipeRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
+  const handleSheetTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    swipeRef.current = { y: e.touches[0].clientY, t: performance.now() };
+  };
+
+  const handleSheetTouchMove = (e) => {
+    if (!swipeRef.current || e.touches.length !== 1 || !sheetRef.current) return;
+    const dy = e.touches[0].clientY - swipeRef.current.y;
+    const offset = dy >= 0 ? dy : rubberBand(dy * 0.25, 24);
+    sheetRef.current.style.transition = "none";
+    sheetRef.current.style.transform = `translate3d(0, ${offset}px, 0)`;
+  };
+
+  const handleSheetTouchEnd = (e) => {
+    if (!swipeRef.current || e.changedTouches.length !== 1) return;
+    const dy = e.changedTouches[0].clientY - swipeRef.current.y;
+    const elapsed = Math.max(1, performance.now() - swipeRef.current.t);
+    const vy = dy / elapsed;
+    swipeRef.current = null;
+    if (sheetRef.current) {
+      sheetRef.current.style.transition = "transform var(--dur-base) var(--ease-drawer)";
+      sheetRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    if (dy > 90 || (vy > 0.15 && dy > 36)) {
+      onClose?.();
+    }
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -162,35 +208,43 @@ const PlayerQueueDrawer = ({
     }
   };
 
-  return (
-    <aside className="hidden md:flex flex-col ml-auto mb-3 w-88 max-h-[58vh] rounded-3xl rb-dock overflow-hidden pointer-events-auto">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <div className="flex items-center gap-2">
-          <MdQueueMusic size={18} className="text-primary" />
-          <span className="text-sm font-bold text-ink">
-            Up Next ({queue.length})
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          {queue.length > 0 && (
+  const innerContent = (
+    <>
+      <div
+        onTouchStart={handleSheetTouchStart}
+        onTouchMove={handleSheetTouchMove}
+        onTouchEnd={handleSheetTouchEnd}
+        className="flex flex-col border-b border-line touch-none md:touch-auto"
+      >
+        <div className="w-10 h-1 rounded-full bg-ink-subtle/40 mx-auto mt-2.5 mb-1 md:hidden" />
+        <div className="flex items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2">
+            <MdQueueMusic size={18} className="text-primary" />
+            <span className="text-sm font-bold text-ink">
+              Up Next ({queue.length})
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {queue.length > 0 && (
+              <button
+                type="button"
+                onClick={clearQueue}
+                title="Clear Queue"
+                aria-label="Clear Queue"
+                className="rb-pressable min-w-[24px] min-h-[24px] p-1.5 rounded-lg text-ink-muted hover:text-red-500 hover:bg-tint transition-colors cursor-pointer"
+              >
+                <MdDeleteSweep size={17} />
+              </button>
+            )}
             <button
               type="button"
-              onClick={clearQueue}
-              title="Clear Queue"
-              aria-label="Clear Queue"
-              className="min-w-[24px] min-h-[24px] p-1.5 rounded-lg text-ink-muted hover:text-red-500 hover:bg-tint transition-colors cursor-pointer"
+              onClick={onClose}
+              aria-label="Close queue drawer"
+              className="rb-pressable min-w-[24px] min-h-[24px] p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-tint transition-colors cursor-pointer"
             >
-              <MdDeleteSweep size={17} />
+              <MdClose size={17} />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close queue drawer"
-            className="min-w-[24px] min-h-[24px] p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-tint transition-colors cursor-pointer"
-          >
-            <MdClose size={17} />
-          </button>
+          </div>
         </div>
       </div>
 
@@ -223,7 +277,55 @@ const PlayerQueueDrawer = ({
           </DndContext>
         )}
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          {/* Desktop side-docked popover (GPU transform slide) */}
+          <m.aside
+            initial={{ opacity: 0, transform: "translate3d(24px, 0, 0) scale(0.98)" }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+            exit={{
+              opacity: 0,
+              transform: "translate3d(20px, 0, 0) scale(0.98)",
+              transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+            }}
+            transition={{ duration: 0.24, ease: EASE_OUT_BEZIER }}
+            className="hidden md:flex flex-col ml-auto mb-3 w-88 max-h-[58vh] rounded-3xl rb-dock overflow-hidden pointer-events-auto"
+          >
+            {innerContent}
+          </m.aside>
+
+          {/* Mobile slide-up bottom sheet with backdrop fade & swipe-down dismiss */}
+          <m.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={onClose}
+            className="md:hidden fixed inset-0 z-[75] bg-black/55 rb-modal-backdrop flex items-end pointer-events-auto"
+          >
+            <m.aside
+              ref={sheetRef}
+              initial={{ transform: "translate3d(0, 100%, 0)" }}
+              animate={{ transform: "translate3d(0, 0, 0)" }}
+              exit={{
+                transform: "translate3d(0, 100%, 0)",
+                transition: { duration: 0.2, ease: EASE_EXIT_BEZIER },
+              }}
+              transition={{ duration: 0.28, ease: EASE_DRAWER_BEZIER }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-h-[75dvh] rounded-t-3xl rb-dock flex flex-col overflow-hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            >
+              {innerContent}
+            </m.aside>
+          </m.div>
+        </>
+      )}
+    </AnimatePresence>
   );
 };
 

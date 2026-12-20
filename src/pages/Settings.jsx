@@ -27,6 +27,7 @@ import { useToast } from "../context/ToastContext";
 import { AVAILABLE_PROVIDERS } from "../services/lyricsProviders";
 import { AUDIO_QUALITIES } from "../utils/songUtils";
 import { getInteractiveProps } from "../utils/a11y";
+import { EASE_OUT_BEZIER, EASE_DRAWER_BEZIER, EASE_EXIT_BEZIER } from "../utils/motion";
 import {
   THEME_OPTIONS,
   SURFACE_STYLES,
@@ -349,26 +350,45 @@ const Settings = () => {
       </div>
 
       {/* Mobile Sub-Page Sticky Back Bar (< md when inside a section) */}
-      {mobileSubPage && (
-        <div className="md:hidden flex items-center gap-3 pb-3 border-b border-line">
-          <button
-            type="button"
-            onClick={() => setMobileSubPage(null)}
-            aria-label="Back to Settings"
-            className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink cursor-pointer"
+      <AnimatePresence initial={false}>
+        {mobileSubPage && (
+          <m.div
+            key="mobile-back-bar"
+            initial={{ opacity: 0, transform: "translate3d(20px, 0, 0)" }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+            exit={{
+              opacity: 0,
+              transform: "translate3d(16px, 0, 0)",
+              transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+            }}
+            transition={{ duration: 0.24, ease: EASE_DRAWER_BEZIER }}
+            className="md:hidden flex items-center gap-3 pb-3 border-b border-line"
           >
-            <FiChevronLeft size={16} />
-            <span>Settings</span>
-          </button>
-          <h2 className="text-base font-display font-bold text-ink truncate">
-            {activeCatMeta.label}
-          </h2>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setMobileSubPage(null)}
+              aria-label="Back to Settings"
+              className="rb-pressable inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink cursor-pointer"
+            >
+              <FiChevronLeft size={16} />
+              <span>Settings</span>
+            </button>
+            <h2 className="text-base font-display font-bold text-ink truncate">
+              {activeCatMeta.label}
+            </h2>
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Native Grouped List Navigation (< md when at Settings root) */}
       {!mobileSubPage && (
-        <div className="md:hidden space-y-5">
+        <m.div
+          key="mobile-settings-root"
+          initial={{ opacity: 0, transform: "translate3d(-18px, 0, 0)" }}
+          animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+          transition={{ duration: 0.22, ease: EASE_DRAWER_BEZIER }}
+          className="md:hidden space-y-5"
+        >
           {mobileGroups.map((group) => (
             <section key={group.title} className="space-y-2">
               <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
@@ -413,7 +433,7 @@ const Settings = () => {
               </div>
             </section>
           ))}
-        </div>
+        </m.div>
       )}
 
       {/* Master-Detail Split Pane Container */}
@@ -427,7 +447,7 @@ const Settings = () => {
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
-                className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all duration-200 cursor-pointer relative group ${isSelected
+                className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer relative group ${isSelected
                   ? "bg-primary/12 text-ink border border-primary/35 shadow-sm"
                   : "hover:bg-tint text-ink-muted hover:text-ink border border-transparent"
                   }`}
@@ -466,15 +486,37 @@ const Settings = () => {
 
         {/* Right Detail Content Pane */}
         <main className={`${mobileSubPage ? "block" : "hidden md:block"} flex-1 min-w-0 w-full`}>
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             {/* 1. Appearance Studio (Surface Style, Themes, Accents & Lyrics) */}
             {activeCategory === "appearance" && (
               <m.div
                 key="appearance"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">
@@ -553,7 +595,7 @@ const Settings = () => {
                           key={styleOpt.id}
                           type="button"
                           onClick={() => handleSettingChange("surfaceStyle", styleOpt.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${isSelected
+                          className={`p-4 rounded-2xl border text-left transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${isSelected
                             ? "bg-primary/10 border-primary/60 shadow-sm"
                             : "rb-card hover:bg-tint"
                             }`}
@@ -657,7 +699,7 @@ const Settings = () => {
                           key={option.id}
                           type="button"
                           onClick={() => handleSettingChange("theme", option.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3.5 ${isSelected
+                          className={`p-4 rounded-2xl border text-left transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer flex items-start gap-3.5 ${isSelected
                             ? "bg-primary/10 border-primary/60 shadow-sm"
                             : "rb-card hover:bg-tint"
                             }`}
@@ -700,7 +742,7 @@ const Settings = () => {
                           key={acc.id}
                           type="button"
                           onClick={() => handleSettingChange("accentColor", acc.id)}
-                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold transition-all cursor-pointer ${isSelected
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${isSelected
                             ? "border-ink bg-tint-hover text-ink shadow-sm"
                             : "rb-card text-ink-muted hover:text-ink"
                             }`}
@@ -765,7 +807,7 @@ const Settings = () => {
                         <button
                           key={s.id}
                           onClick={() => handleSettingChange("lyricsFontSize", s.id)}
-                          className={`py-3 px-3 rounded-2xl text-xs font-semibold border transition-all cursor-pointer ${settings.lyricsFontSize === s.id
+                          className={`py-3 px-3 rounded-2xl text-xs font-semibold border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${settings.lyricsFontSize === s.id
                             ? "bg-primary/15 border-primary text-primary shadow-sm"
                             : "rb-card text-ink-muted hover:text-ink"
                             }`}
@@ -796,11 +838,11 @@ const Settings = () => {
                           !settings.karaokeHighlight
                         )
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.karaokeHighlight ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.karaokeHighlight ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.karaokeHighlight ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.karaokeHighlight ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -821,7 +863,7 @@ const Settings = () => {
                               handleSettingChange("bgVisualizer", opt.id)
                             )}
                             aria-pressed={isActive}
-                            className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                            className={`p-4 rounded-2xl border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${
                               isActive
                                 ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
                                 : "rb-card text-ink-muted hover:text-ink"
@@ -856,10 +898,32 @@ const Settings = () => {
             {activeCategory === "audio" && (
               <m.div
                 key="audio"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">
@@ -888,7 +952,7 @@ const Settings = () => {
                         <div
                           key={q.id}
                           onClick={() => handleSettingChange("audioQuality", q.id)}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer relative ${isSelected
+                          className={`p-4 rounded-2xl border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer relative ${isSelected
                             ? "bg-primary/10 border-primary/60 text-ink shadow-sm"
                             : "rb-card text-ink-muted hover:text-ink"
                             }`}
@@ -974,11 +1038,11 @@ const Settings = () => {
                           !settings.volumeNormalization
                         )
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.volumeNormalization ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.volumeNormalization ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.volumeNormalization ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.volumeNormalization ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -1000,11 +1064,11 @@ const Settings = () => {
                       role="switch"
                       aria-checked={settings.autoplay}
                       onClick={() => handleSettingChange("autoplay", !settings.autoplay)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.autoplay ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.autoplay ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.autoplay ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.autoplay ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -1028,11 +1092,11 @@ const Settings = () => {
                       onClick={() =>
                         handleSettingChange("queuePersistence", !settings.queuePersistence)
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.queuePersistence ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.queuePersistence ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.queuePersistence ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.queuePersistence ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -1045,10 +1109,32 @@ const Settings = () => {
             {activeCategory === "timer" && (
               <m.div
                 key="timer"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center justify-between border-b border-line pb-4">
@@ -1111,7 +1197,7 @@ const Settings = () => {
                           <button
                             key={mins}
                             onClick={() => handleStartTimer(mins)}
-                            className="p-3.5 rounded-2xl rb-card hover:bg-tint text-center transition-all cursor-pointer group"
+                            className="p-3.5 rounded-2xl rb-card hover:bg-tint text-center transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer group"
                           >
                             <div className="text-base font-bold text-ink group-hover:text-primary transition-colors">
                               {mins}m
@@ -1126,7 +1212,7 @@ const Settings = () => {
 
                     <button
                       onClick={handleStartEndOfSongTimer}
-                      className="w-full p-4 rounded-2xl rb-card hover:bg-primary/10 hover:border-primary/35 flex items-center justify-center gap-2.5 text-sm font-semibold text-ink-muted hover:text-primary transition-all cursor-pointer"
+                      className="w-full p-4 rounded-2xl rb-card hover:bg-primary/10 hover:border-primary/35 flex items-center justify-center gap-2.5 text-sm font-semibold text-ink-muted hover:text-primary transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                     >
                       <FiMoon size={16} />
                       Stop at End of Current Song
@@ -1150,7 +1236,7 @@ const Settings = () => {
                         disabled={
                           !customTimerMinutes || parseInt(customTimerMinutes, 10) <= 0
                         }
-                        className="px-6 py-3 rounded-2xl bg-primary text-on-primary font-semibold text-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                        className="px-6 py-3 rounded-2xl bg-primary text-on-primary font-semibold text-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-[opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                       >
                         Set Timer
                       </button>
@@ -1164,10 +1250,32 @@ const Settings = () => {
             {activeCategory === "data" && (
               <m.div
                 key="data"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">
@@ -1201,8 +1309,8 @@ const Settings = () => {
                   </div>
                   <div className="h-1.5 w-full bg-tint-hover rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-primary rounded-full transition-all duration-300"
-                      style={{ width: "24%" }}
+                      className="h-full w-full bg-primary rounded-full origin-left transition-transform duration-[var(--dur-base)] ease-[var(--ease-snappy)]"
+                      style={{ transform: "scaleX(0.24)" }}
                     />
                   </div>
                 </div>
@@ -1210,7 +1318,7 @@ const Settings = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/downloads")}
-                  className="w-full p-4 rounded-2xl rb-card hover:bg-tint hover:border-primary/35 flex items-center justify-between transition-all cursor-pointer group"
+                  className="w-full p-4 rounded-2xl rb-card hover:bg-tint hover:border-primary/35 flex items-center justify-between transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer group"
                 >
                   <div className="text-left">
                     <div className="text-sm font-semibold text-ink group-hover:text-primary transition-colors">
@@ -1227,7 +1335,7 @@ const Settings = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     onClick={handleExportBackup}
-                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-all cursor-pointer"
+                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                   >
                     <FiDownload size={16} className="text-primary" />
                     Export Backup (.json)
@@ -1235,7 +1343,7 @@ const Settings = () => {
 
                   <button
                     onClick={handleImportClick}
-                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-all cursor-pointer"
+                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                   >
                     <FiUpload size={16} className="text-cyan-500" />
                     Restore Backup (.json)
@@ -1244,7 +1352,7 @@ const Settings = () => {
                   <button
                     onClick={handleClearCache}
                     disabled={isClearingCache}
-                    className="p-4 rounded-2xl rb-card hover:bg-red-500/10 hover:border-red-500/25 flex items-center justify-center gap-2 text-sm font-semibold text-ink-muted hover:text-red-500 transition-all cursor-pointer disabled:opacity-50"
+                    className="p-4 rounded-2xl rb-card hover:bg-red-500/10 hover:border-red-500/25 flex items-center justify-center gap-2 text-sm font-semibold text-ink-muted hover:text-red-500 transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer disabled:opacity-50"
                   >
                     <FiTrash2 size={16} />
                     {isClearingCache ? "Clearing..." : "Clear Cache"}
@@ -1257,10 +1365,32 @@ const Settings = () => {
             {activeCategory === "shortcuts" && (
               <m.div
                 key="shortcuts"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="hidden md:block rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
@@ -1316,10 +1446,32 @@ const Settings = () => {
             {activeCategory === "about" && (
               <m.div
                 key="about"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">

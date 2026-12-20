@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, m } from "framer-motion";
 import {
   MdPlaylistPlay,
   MdQueueMusic,
@@ -21,6 +22,7 @@ import { useToast } from "../context/ToastContext";
 import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
 import { normalizeSong } from "../utils/songUtils";
+import { rubberBand, EASE_OUT_BEZIER, EASE_DRAWER_BEZIER, EASE_EXIT_BEZIER } from "../utils/motion";
 
 /**
  * Responsive Song Context Menu:
@@ -46,6 +48,7 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
     offlineDownloads.getSnapshot()
   );
   const menuRef = useRef(null);
+  const dragRef = useRef(null);
 
   const song = normalizeSong(songData);
 
@@ -67,13 +70,39 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
     return () => window.removeEventListener("keydown", handleKey);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !song) return null;
+  const handleSheetTouchStart = (e) => {
+    if (e.touches.length !== 1 || (typeof window !== "undefined" && window.innerWidth >= 768)) return;
+    dragRef.current = { y: e.touches[0].clientY, t: performance.now() };
+  };
 
-  const isFav = favorites?.some((f) => String(f.id) === String(song.id));
-  const isDone = downloadSnapshot.downloads?.some((d) => String(d.id) === String(song.id));
-  const activeEntry = downloadSnapshot.active?.find((a) => String(a.id) === String(song.id));
+  const handleSheetTouchMove = (e) => {
+    if (!dragRef.current || e.touches.length !== 1 || !menuRef.current) return;
+    const dy = e.touches[0].clientY - dragRef.current.y;
+    const offset = dy >= 0 ? dy : rubberBand(dy * 0.25, 24);
+    menuRef.current.style.transition = "none";
+    menuRef.current.style.transform = `translate3d(0, ${offset}px, 0)`;
+  };
+
+  const handleSheetTouchEnd = (e) => {
+    if (!dragRef.current || e.changedTouches.length !== 1) return;
+    const dy = e.changedTouches[0].clientY - dragRef.current.y;
+    const elapsed = Math.max(1, performance.now() - dragRef.current.t);
+    const vy = dy / elapsed;
+    dragRef.current = null;
+    if (menuRef.current) {
+      menuRef.current.style.transition = "transform var(--dur-base) var(--ease-drawer)";
+      menuRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    if (dy > 80 || (vy > 0.15 && dy > 36)) {
+      onClose();
+    }
+  };
+
+  const isFav = song ? favorites?.some((f) => String(f.id) === String(song.id)) : false;
+  const isDone = song ? downloadSnapshot.downloads?.some((d) => String(d.id) === String(song.id)) : false;
+  const activeEntry = song ? downloadSnapshot.active?.find((a) => String(a.id) === String(song.id)) : null;
   const downloadStatus = activeEntry ? "downloading" : isDone ? "downloaded" : "idle";
-  const displayTitle = cleanTitle ? cleanTitle(song.title) : song.title;
+  const displayTitle = song ? (cleanTitle ? cleanTitle(song.title) : song.title) : "";
 
   const handlePlayNext = (e) => {
     e.stopPropagation();
@@ -171,43 +200,90 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
     }
   };
 
-  // Compute safe desktop anchor coordinates
+  // Compute safe desktop anchor coordinates + dynamic transform-origin from trigger
   const getDesktopStyle = () => {
     if (!anchorRect || typeof window === "undefined") {
-      return { top: "50%", left: "50%", transform: "translate(-50%, -50%)" };
+      return {
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        transformOrigin: "center center",
+      };
     }
     const menuWidth = 240;
     const menuHeight = 320;
-    const top = Math.min(
-      Math.max(12, anchorRect.bottom + 6),
-      window.innerHeight - menuHeight - 16
-    );
-    const left = Math.min(
-      Math.max(12, anchorRect.right - menuWidth),
-      window.innerWidth - menuWidth - 16
-    );
-    return { top: `${top}px`, left: `${left}px`, width: `${menuWidth}px` };
+    const flippedUp = anchorRect.bottom + 6 + menuHeight > window.innerHeight - 16;
+    const top = flippedUp
+      ? Math.max(12, anchorRect.top - menuHeight - 6)
+      : Math.min(Math.max(12, anchorRect.bottom + 6), window.innerHeight - menuHeight - 16);
+    const alignedRight = anchorRect.right - menuWidth >= 12;
+    const left = alignedRight
+      ? Math.min(Math.max(12, anchorRect.right - menuWidth), window.innerWidth - menuWidth - 16)
+      : Math.min(Math.max(12, anchorRect.left), window.innerWidth - menuWidth - 16);
+    const transformOrigin = `${flippedUp ? "bottom" : "top"} ${alignedRight ? "right" : "left"}`;
+    return { top: `${top}px`, left: `${left}px`, width: `${menuWidth}px`, transformOrigin };
   };
 
-  const menuContent = (
-    <div
-      className="fixed inset-0 z-[9990] flex items-end md:block bg-black/55 md:bg-transparent"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
-    >
-      <div
-        ref={menuRef}
-        onClick={(e) => e.stopPropagation()}
-        style={typeof window !== "undefined" && window.innerWidth >= 768 ? getDesktopStyle() : undefined}
-        className="w-full md:w-64 md:fixed rb-dock rounded-t-3xl md:rounded-2xl p-3 md:p-2 text-ink animate-in fade-in duration-150"
-      >
-        {/* Mobile Drag Pill */}
-        <div className="w-10 h-1 rounded-full bg-ink-subtle/40 mx-auto mb-3 md:hidden" />
+  const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
 
-        {/* Mobile Header */}
-        <div className="flex items-center gap-3 pb-3 mb-2 border-b border-line md:hidden">
+  const menuContent = (
+    <AnimatePresence>
+      {isOpen && song && (
+        <m.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-[9990] flex items-end md:block bg-black/55 md:bg-transparent"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+        >
+          <m.div
+            ref={menuRef}
+            onClick={(e) => e.stopPropagation()}
+            initial={
+              isDesktop
+                ? { opacity: 0, transform: "translate3d(0, -6px, 0) scale(0.96)" }
+                : { transform: "translate3d(0, 100%, 0)" }
+            }
+            animate={
+              isDesktop
+                ? { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
+                : { transform: "translate3d(0, 0, 0)" }
+            }
+            exit={
+              isDesktop
+                ? {
+                    opacity: 0,
+                    transform: "translate3d(0, -4px, 0) scale(0.96)",
+                    transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                  }
+                : {
+                    transform: "translate3d(0, 100%, 0)",
+                    transition: { duration: 0.18, ease: EASE_EXIT_BEZIER },
+                  }
+            }
+            transition={{
+              duration: isDesktop ? 0.18 : 0.26,
+              ease: isDesktop ? EASE_OUT_BEZIER : EASE_DRAWER_BEZIER,
+            }}
+            style={isDesktop ? getDesktopStyle() : undefined}
+            className="w-full md:w-64 md:fixed rb-dock rounded-t-3xl md:rounded-2xl p-3 md:p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-2 text-ink"
+          >
+            {/* Mobile Drag Handle */}
+            <div
+              onTouchStart={handleSheetTouchStart}
+              onTouchMove={handleSheetTouchMove}
+              onTouchEnd={handleSheetTouchEnd}
+              className="w-full py-1 -mt-1 mb-2 md:hidden touch-none cursor-grab"
+            >
+              <div className="w-10 h-1 rounded-full bg-ink-subtle/40 mx-auto" />
+            </div>
+
+            {/* Mobile Header */}
+            <div className="flex items-center gap-3 pb-3 mb-2 border-b border-line md:hidden">
           <img
             src={song.image}
             alt={displayTitle}
@@ -377,8 +453,10 @@ const SongContextMenu = ({ songData, isOpen, onClose, anchorRect }) => {
             )}
           </div>
         )}
-      </div>
-    </div>
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 
   return typeof document !== "undefined" ? createPortal(menuContent, document.body) : null;

@@ -167,6 +167,29 @@ export function resolveEffectiveGlassTier(glassQuality = "auto", detectOpts) {
   return normalized;
 }
 
+/**
+ * Syncs motion tier with the effective glass tier and OS reduced-motion setting.
+ */
+export function resolveEffectiveMotionTier(glassTier = "high", matchMediaFn) {
+  const mm =
+    typeof matchMediaFn === "function"
+      ? matchMediaFn
+      : typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia.bind(window)
+      : null;
+
+  const prefersReducedMotion = Boolean(
+    mm && mm("(prefers-reduced-motion: reduce)")?.matches
+  );
+  if (prefersReducedMotion || glassTier === "lite") {
+    return "lite";
+  }
+  if (glassTier === "balanced") {
+    return "balanced";
+  }
+  return "high";
+}
+
 export function normalizeAccentColor(value) {
   return VALID_ACCENTS.has(value) ? value : "emerald";
 }
@@ -244,10 +267,12 @@ export function applyThemeToDocument({
   }
 
   const root = document.documentElement;
+  const effectiveMotionTier = resolveEffectiveMotionTier(effectiveTier);
   root.dataset.theme = effective;
   root.dataset.surface = surface;
   root.dataset.glass = intensity;
   root.dataset.glassTier = effectiveTier;
+  root.dataset.motionTier = effectiveMotionTier;
   root.style.colorScheme = effective === "light" ? "light" : "dark";
   root.style.setProperty("--rb-blur", `${blurPx}px`);
   root.style.setProperty("--rb-primary", accentTokens.primary);

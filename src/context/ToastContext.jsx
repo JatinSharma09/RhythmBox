@@ -73,10 +73,14 @@ const ToastItem = ({ toast, onClose }) => {
 
     return (
         <m.div
-            initial={{ opacity: 0, y: 30, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
-            layout
+            initial={{ opacity: 0, transform: 'translate3d(0, 20px, 0) scale(0.95)' }}
+            animate={{ opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }}
+            exit={{
+                opacity: 0,
+                transform: 'translate3d(24px, 0, 0) scale(0.96)',
+                transition: { duration: 0.14, ease: [0.4, 0, 1, 1] },
+            }}
+            transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
             className="pointer-events-auto rb-dock text-ink px-4 py-3 rounded-2xl flex items-center gap-3 min-w-[260px] max-w-[400px]"
         >
             {icons[toast.type] || icons.info}
