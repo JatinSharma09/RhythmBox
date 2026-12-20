@@ -319,7 +319,7 @@ const Settings = () => {
         {
           id: "about",
           label: "About RhythmBox",
-          subtitle: `Version 2.0 • ${isOnline ? "Online" : "Offline"}`,
+          subtitle: `Version 2.2.0 • ${isOnline ? "Online" : "Offline"}`,
           icon: FiInfo,
           iconClass: "bg-violet-500/15 text-violet-400",
           onClick: () => openMobileCategory("about"),
@@ -1483,7 +1483,7 @@ const Settings = () => {
                       About RhythmBox
                     </h2>
                     <p className="text-xs text-ink-muted">
-                      Version 2.0 • Build branch upgrade/v2
+                      Version 2.2.0 • Production (main)
                     </p>
                   </div>
                 </div>
