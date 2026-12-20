@@ -89,12 +89,12 @@ const PlaylistCard = ({
   return (
     <div
       {...getInteractiveProps(handlePlaylistClick, `Open playlist ${title}`)}
-      className="relative group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer hover:-translate-y-1 shadow-sm hover:shadow-xl h-full flex flex-col"
+      className="relative group rb-card rb-card-lift rounded-2xl overflow-hidden p-3 cursor-pointer shadow-sm h-full flex flex-col"
       onClick={handlePlaylistClick}
     >
       <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-tint flex-shrink-0">
         {collage ? (
-          <div className="grid grid-cols-2 grid-rows-2 w-full h-full transform group-hover:scale-105 transition-transform duration-300">
+          <div className="grid grid-cols-2 grid-rows-2 w-full h-full rb-artwork-zoom">
             {collage.map((src, i) => (
               <SafeImage key={i} src={src} alt="" iconSize={16} className="w-full h-full object-cover" loading="lazy" />
             ))}
@@ -108,11 +108,11 @@ const PlaylistCard = ({
             iconSize={34}
             loading="lazy"
             decoding="async"
-            className="object-cover w-full h-full transform group-hover:scale-105 transition-transform duration-300"
+            className="object-cover w-full h-full rb-artwork-zoom"
           />
         )}
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--dur-fast)]" />
 
         {badge && (
           <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/80 text-[10px] font-bold text-primary border border-primary/40">
@@ -124,7 +124,7 @@ const PlaylistCard = ({
           type="button"
           onClick={handleQuickPlay}
           aria-label={`Play ${title}`}
-          className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:scale-110 cursor-pointer"
+          className="rb-play-fab rb-pressable absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center cursor-pointer"
         >
           <FaPlay className="h-3.5 w-3.5 ml-0.5" />
         </button>

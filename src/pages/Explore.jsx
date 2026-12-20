@@ -43,7 +43,7 @@ const ResultCard = React.memo(({ item, type, onCardClick, onQuickPlay }) => {
             onQuickPlay(item, type);
           }}
           aria-label={`Play ${item.title || item.name}`}
-          className={`absolute ${isArtist ? "bottom-1 right-1" : "bottom-2 right-2"} z-10 w-10 h-10 flex items-center justify-center bg-primary rounded-full text-on-primary opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all shadow-lg hover:scale-105 cursor-pointer`}
+          className={`rb-play-fab rb-pressable absolute ${isArtist ? "bottom-1 right-1" : "bottom-2 right-2"} z-10 w-10 h-10 flex items-center justify-center bg-primary rounded-full text-on-primary shadow-lg cursor-pointer`}
         >
           <FaPlay className="h-3.5 w-3.5 ml-0.5" />
         </button>
@@ -69,7 +69,7 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
     <div
       {...getInteractiveProps(() => onCardClick(songData, "song"), `Play ${cleanTitle(norm?.title)}`)}
       onClick={() => onCardClick(songData, "song")}
-      className="relative w-full group rb-card rounded-2xl overflow-hidden p-3 cursor-pointer max-w-[190px] hover:-translate-y-1 shadow-sm hover:shadow-xl"
+      className="relative w-full group rb-card rb-card-lift rounded-2xl overflow-hidden p-3 cursor-pointer max-w-[190px] shadow-sm"
     >
       {/* Album Art */}
       <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-tint">
@@ -77,7 +77,7 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
           src={imageUrl}
           alt={norm?.title || "Song"}
           iconSize={28}
-          className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+          className="object-cover w-full h-full rb-artwork-zoom"
           loading="lazy"
         />
 
@@ -95,7 +95,7 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
         </button>
 
         {/* Floating Corner Play CTA */}
-        <div className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:scale-110">
+        <div className="rb-play-fab absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center">
           <FaPlay className="h-3.5 w-3.5 ml-0.5" />
         </div>
       </div>
@@ -298,7 +298,7 @@ const Explore = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit()}
             autoFocus
-            className="w-full p-3 pl-10 rounded-full rb-card text-ink placeholder-ink-subtle focus:outline-none focus:ring-2 focus:ring-primary transition-all"
+            className="w-full p-3 pl-10 rounded-full rb-card text-ink placeholder-ink-subtle focus:outline-none focus:ring-2 focus:ring-primary transition-[border-color,background-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out)]"
           />
           <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
         </div>

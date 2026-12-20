@@ -9,6 +9,7 @@ import LivingEqualizer from "./LivingEqualizer";
 import SafeImage from "./SafeImage";
 import { getInteractiveProps } from "../utils/a11y";
 import { createPointerSheenHandler } from "../utils/pointerSheen";
+import { rubberBand } from "../utils/motion";
 import {
   MdShuffle,
   MdRepeat,
@@ -62,11 +63,19 @@ const Player = () => {
   } = usePlayerDispatch();
 
   const [queueOpen, setQueueOpen] = useState(false);
+  const [queueMounted, setQueueMounted] = useState(false);
+  const [isGestureActive, setIsGestureActive] = useState(false);
   const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
   const [downloadSnapshot, setDownloadSnapshot] = useState(() =>
     offlineDownloads.getSnapshot()
   );
   const touchStartRef = useRef(null);
+  const miniCardRef = useRef(null);
+  const dockRef = useRef(null);
+
+  useEffect(() => {
+    if (queueOpen) setQueueMounted(true);
+  }, [queueOpen]);
 
   useEffect(() => {
     return offlineDownloads.subscribe(setDownloadSnapshot);
@@ -87,26 +96,69 @@ const Player = () => {
   };
 
   const handleTouchStart = (e) => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1 || e.target.closest("button") || e.target.closest("input")) return;
     touchStartRef.current = {
       x: e.touches[0].clientX,
       y: e.touches[0].clientY,
+      t: performance.now(),
+      axis: null,
     };
   };
 
-  const handleTouchEnd = (e) => {
-    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
-    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
-    touchStartRef.current = null;
+  const handleTouchMove = (e) => {
+    const start = touchStartRef.current;
+    if (!start || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
 
-    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    if (!start.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      start.axis = Math.abs(dx) >= Math.abs(dy) * 1.15 ? "x" : dy < 0 ? "y" : "cancel";
+      if (start.axis !== "cancel") setIsGestureActive(true);
+    }
+
+    if (start.axis === "x" && miniCardRef.current) {
+      const dampedX = rubberBand(dx * 0.65, 68);
+      miniCardRef.current.style.transition = "none";
+      miniCardRef.current.style.transform = `translate3d(${dampedX}px, 0, 0)`;
+    } else if (start.axis === "y" && dockRef.current && dy < 0) {
+      const dampedY = rubberBand(dy * 0.55, 44);
+      dockRef.current.style.transition = "none";
+      dockRef.current.style.transform = `translate3d(0, ${dampedY}px, 0)`;
+    }
+  };
+
+  const resetMiniplayerTransform = () => {
+    if (miniCardRef.current) {
+      miniCardRef.current.style.transition = "transform var(--dur-base) var(--ease-out)";
+      miniCardRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    if (dockRef.current) {
+      dockRef.current.style.transition = "transform var(--dur-base) var(--ease-out)";
+      dockRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    setIsGestureActive(false);
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    if (!start || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const elapsed = Math.max(1, performance.now() - start.t);
+    const vx = Math.abs(dx) / elapsed;
+    const vy = Math.abs(dy) / elapsed;
+    const axis = start.axis;
+    touchStartRef.current = null;
+    resetMiniplayerTransform();
+
+    if ((axis === "x" || !axis) && (Math.abs(dx) > 52 || (vx > 0.16 && Math.abs(dx) > 28)) && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (dx < 0) {
         playNextSong();
       } else {
         playPreviousSong();
       }
-    } else if (dy < -52 && Math.abs(dy) > Math.abs(dx) * 1.5) {
+    } else if ((axis === "y" || !axis) && (dy < -46 || (vy > 0.16 && dy < -24)) && Math.abs(dy) > Math.abs(dx) * 1.3) {
       setIsFullScreen(true);
     }
   };
@@ -179,10 +231,11 @@ const Player = () => {
   return (
     <>
       <div className="fixed bottom-[calc(70px+env(safe-area-inset-bottom)+8px)] md:absolute md:bottom-4 left-0 right-0 z-40 px-3 md:px-6 pointer-events-none">
-        {/* Desktop Up Next Queue Popover (Lazy-loaded so @dnd-kit stays out of entry bundle) */}
-        {queueOpen && (
+        {/* Up Next Queue Drawer (Lazy-loaded so @dnd-kit stays out of entry bundle, stays mounted for exit transition) */}
+        {queueMounted && (
           <Suspense fallback={null}>
             <PlayerQueueDrawer
+              isOpen={queueOpen}
               queue={queue}
               currentSongIndex={currentSongIndex}
               isPlaying={isPlaying}
@@ -198,18 +251,26 @@ const Player = () => {
 
         {/* Floating Capsule Dock (Simple Solid or Liquid Glass) */}
         <div
+          ref={dockRef}
           onPointerMove={handlePointerMove}
-          className="pointer-events-auto max-w-6xl mx-auto rounded-2xl rb-dock rb-pointer-glass overflow-hidden transition-[opacity,transform] duration-200"
+          className={`pointer-events-auto max-w-6xl mx-auto rounded-2xl rb-dock rb-pointer-glass overflow-hidden transition-[opacity,transform] duration-[var(--dur-base)] ease-[var(--ease-spring)] ${
+            isGestureActive ? "rb-will-change" : ""
+          }`}
         >
           {/* Mobile Miniplayer Capsule */}
           <div
-            className="md:hidden flex flex-col cursor-pointer"
+            className="md:hidden flex flex-col cursor-pointer touch-pan-y"
             onClick={handleMiniplayerClick}
             onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={resetMiniplayerTransform}
           >
             <PlayerProgressBar edgeOnly />
-            <div className="flex items-center gap-3 p-2.5">
+            <div
+              ref={miniCardRef}
+              className={`flex items-center gap-3 p-2.5 ${isGestureActive ? "rb-will-change" : ""}`}
+            >
               <div className="relative h-11 w-11 rounded-lg overflow-hidden shadow-md flex-shrink-0 bg-tint">
                 <SafeImage
                   src={currentSong?.image}
@@ -243,13 +304,15 @@ const Player = () => {
                   togglePlayPause();
                 }}
                 aria-label={isPlaying ? "Pause music" : "Play music"}
-                className="w-10 h-10 rounded-full bg-ink text-background flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform shadow-sm cursor-pointer"
+                className="rb-pressable w-10 h-10 rounded-full bg-ink text-background flex items-center justify-center flex-shrink-0 shadow-sm cursor-pointer"
               >
-                {isPlaying ? (
-                  <FaPause className="h-3.5 w-3.5" />
-                ) : (
-                  <FaPlay className="h-3.5 w-3.5 ml-0.5" />
-                )}
+                <span className="rb-icon-swap">
+                  {isPlaying ? (
+                    <FaPause className="h-3.5 w-3.5" />
+                  ) : (
+                    <FaPlay className="h-3.5 w-3.5 ml-0.5" />
+                  )}
+                </span>
               </button>
 
               <button

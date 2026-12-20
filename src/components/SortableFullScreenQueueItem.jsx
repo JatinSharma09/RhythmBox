@@ -13,11 +13,14 @@ const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTi
     isDragging,
   } = useSortable({ id: song.id });
 
+  const combinedTransform = CSS.Transform.toString(transform);
   const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-    zIndex: isDragging ? 10 : 1,
+    transform: isDragging
+      ? `${combinedTransform ? `${combinedTransform} ` : ""}scale(1.02)`
+      : combinedTransform,
+    transition: transition || "transform var(--dur-fast) var(--ease-spring)",
+    opacity: isDragging ? 0.92 : 1,
+    zIndex: isDragging ? 20 : 1,
   };
 
   const handlePlay = () => {
@@ -40,7 +43,9 @@ const SortableFullScreenQueueItem = ({ song, index, isCurrent, playSong, cleanTi
       ref={setNodeRef}
       style={style}
       className={`flex items-center gap-3 rounded-xl p-2.5 transition-colors ${
-        isCurrent
+        isDragging
+          ? "bg-white/15 shadow-2xl rb-will-change"
+          : isCurrent
           ? "bg-primary/20 border-l-4 border-primary"
           : "bg-white/5 hover:bg-white/10"
       }`}

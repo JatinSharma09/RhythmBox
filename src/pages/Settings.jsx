@@ -427,7 +427,7 @@ const Settings = () => {
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
-                className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all duration-200 cursor-pointer relative group ${isSelected
+                className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer relative group ${isSelected
                   ? "bg-primary/12 text-ink border border-primary/35 shadow-sm"
                   : "hover:bg-tint text-ink-muted hover:text-ink border border-transparent"
                   }`}
@@ -553,7 +553,7 @@ const Settings = () => {
                           key={styleOpt.id}
                           type="button"
                           onClick={() => handleSettingChange("surfaceStyle", styleOpt.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${isSelected
+                          className={`p-4 rounded-2xl border text-left transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${isSelected
                             ? "bg-primary/10 border-primary/60 shadow-sm"
                             : "rb-card hover:bg-tint"
                             }`}
@@ -657,7 +657,7 @@ const Settings = () => {
                           key={option.id}
                           type="button"
                           onClick={() => handleSettingChange("theme", option.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3.5 ${isSelected
+                          className={`p-4 rounded-2xl border text-left transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer flex items-start gap-3.5 ${isSelected
                             ? "bg-primary/10 border-primary/60 shadow-sm"
                             : "rb-card hover:bg-tint"
                             }`}
@@ -700,7 +700,7 @@ const Settings = () => {
                           key={acc.id}
                           type="button"
                           onClick={() => handleSettingChange("accentColor", acc.id)}
-                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold transition-all cursor-pointer ${isSelected
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${isSelected
                             ? "border-ink bg-tint-hover text-ink shadow-sm"
                             : "rb-card text-ink-muted hover:text-ink"
                             }`}
@@ -765,7 +765,7 @@ const Settings = () => {
                         <button
                           key={s.id}
                           onClick={() => handleSettingChange("lyricsFontSize", s.id)}
-                          className={`py-3 px-3 rounded-2xl text-xs font-semibold border transition-all cursor-pointer ${settings.lyricsFontSize === s.id
+                          className={`py-3 px-3 rounded-2xl text-xs font-semibold border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${settings.lyricsFontSize === s.id
                             ? "bg-primary/15 border-primary text-primary shadow-sm"
                             : "rb-card text-ink-muted hover:text-ink"
                             }`}
@@ -796,11 +796,11 @@ const Settings = () => {
                           !settings.karaokeHighlight
                         )
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.karaokeHighlight ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.karaokeHighlight ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.karaokeHighlight ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.karaokeHighlight ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -821,7 +821,7 @@ const Settings = () => {
                               handleSettingChange("bgVisualizer", opt.id)
                             )}
                             aria-pressed={isActive}
-                            className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                            className={`p-4 rounded-2xl border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${
                               isActive
                                 ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
                                 : "rb-card text-ink-muted hover:text-ink"
@@ -888,7 +888,7 @@ const Settings = () => {
                         <div
                           key={q.id}
                           onClick={() => handleSettingChange("audioQuality", q.id)}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer relative ${isSelected
+                          className={`p-4 rounded-2xl border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer relative ${isSelected
                             ? "bg-primary/10 border-primary/60 text-ink shadow-sm"
                             : "rb-card text-ink-muted hover:text-ink"
                             }`}
@@ -974,11 +974,11 @@ const Settings = () => {
                           !settings.volumeNormalization
                         )
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.volumeNormalization ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.volumeNormalization ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.volumeNormalization ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.volumeNormalization ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -1000,11 +1000,11 @@ const Settings = () => {
                       role="switch"
                       aria-checked={settings.autoplay}
                       onClick={() => handleSettingChange("autoplay", !settings.autoplay)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.autoplay ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.autoplay ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.autoplay ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.autoplay ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -1028,11 +1028,11 @@ const Settings = () => {
                       onClick={() =>
                         handleSettingChange("queuePersistence", !settings.queuePersistence)
                       }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.queuePersistence ? "bg-primary" : "bg-tint-hover"
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.queuePersistence ? "bg-primary" : "bg-tint-hover"
                         }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${settings.queuePersistence ? "translate-x-5" : "translate-x-0"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.queuePersistence ? "translate-x-5" : "translate-x-0"
                           }`}
                       />
                     </button>
@@ -1111,7 +1111,7 @@ const Settings = () => {
                           <button
                             key={mins}
                             onClick={() => handleStartTimer(mins)}
-                            className="p-3.5 rounded-2xl rb-card hover:bg-tint text-center transition-all cursor-pointer group"
+                            className="p-3.5 rounded-2xl rb-card hover:bg-tint text-center transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer group"
                           >
                             <div className="text-base font-bold text-ink group-hover:text-primary transition-colors">
                               {mins}m
@@ -1126,7 +1126,7 @@ const Settings = () => {
 
                     <button
                       onClick={handleStartEndOfSongTimer}
-                      className="w-full p-4 rounded-2xl rb-card hover:bg-primary/10 hover:border-primary/35 flex items-center justify-center gap-2.5 text-sm font-semibold text-ink-muted hover:text-primary transition-all cursor-pointer"
+                      className="w-full p-4 rounded-2xl rb-card hover:bg-primary/10 hover:border-primary/35 flex items-center justify-center gap-2.5 text-sm font-semibold text-ink-muted hover:text-primary transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                     >
                       <FiMoon size={16} />
                       Stop at End of Current Song
@@ -1150,7 +1150,7 @@ const Settings = () => {
                         disabled={
                           !customTimerMinutes || parseInt(customTimerMinutes, 10) <= 0
                         }
-                        className="px-6 py-3 rounded-2xl bg-primary text-on-primary font-semibold text-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                        className="px-6 py-3 rounded-2xl bg-primary text-on-primary font-semibold text-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-[opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                       >
                         Set Timer
                       </button>
@@ -1201,8 +1201,8 @@ const Settings = () => {
                   </div>
                   <div className="h-1.5 w-full bg-tint-hover rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-primary rounded-full transition-all duration-300"
-                      style={{ width: "24%" }}
+                      className="h-full w-full bg-primary rounded-full origin-left transition-transform duration-[var(--dur-base)] ease-[var(--ease-snappy)]"
+                      style={{ transform: "scaleX(0.24)" }}
                     />
                   </div>
                 </div>
@@ -1210,7 +1210,7 @@ const Settings = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/downloads")}
-                  className="w-full p-4 rounded-2xl rb-card hover:bg-tint hover:border-primary/35 flex items-center justify-between transition-all cursor-pointer group"
+                  className="w-full p-4 rounded-2xl rb-card hover:bg-tint hover:border-primary/35 flex items-center justify-between transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer group"
                 >
                   <div className="text-left">
                     <div className="text-sm font-semibold text-ink group-hover:text-primary transition-colors">
@@ -1227,7 +1227,7 @@ const Settings = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     onClick={handleExportBackup}
-                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-all cursor-pointer"
+                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                   >
                     <FiDownload size={16} className="text-primary" />
                     Export Backup (.json)
@@ -1235,7 +1235,7 @@ const Settings = () => {
 
                   <button
                     onClick={handleImportClick}
-                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-all cursor-pointer"
+                    className="p-4 rounded-2xl rb-card hover:bg-tint flex items-center justify-center gap-2 text-sm font-semibold text-ink transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer"
                   >
                     <FiUpload size={16} className="text-cyan-500" />
                     Restore Backup (.json)
@@ -1244,7 +1244,7 @@ const Settings = () => {
                   <button
                     onClick={handleClearCache}
                     disabled={isClearingCache}
-                    className="p-4 rounded-2xl rb-card hover:bg-red-500/10 hover:border-red-500/25 flex items-center justify-center gap-2 text-sm font-semibold text-ink-muted hover:text-red-500 transition-all cursor-pointer disabled:opacity-50"
+                    className="p-4 rounded-2xl rb-card hover:bg-red-500/10 hover:border-red-500/25 flex items-center justify-center gap-2 text-sm font-semibold text-ink-muted hover:text-red-500 transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer disabled:opacity-50"
                   >
                     <FiTrash2 size={16} />
                     {isClearingCache ? "Clearing..." : "Clear Cache"}

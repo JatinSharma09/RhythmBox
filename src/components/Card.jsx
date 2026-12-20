@@ -155,10 +155,10 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
             iconSize={32}
             loading="lazy"
             decoding="async"
-            className="object-cover w-full h-full transform group-hover:scale-105 transition-transform duration-300"
+            className="object-cover w-full h-full rb-artwork-zoom"
           />
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--dur-fast)]" />
 
           {isActive && (
             <span className="absolute bottom-2.5 left-2.5 px-2 py-1 rounded-full bg-black/80 text-primary flex items-center gap-1 text-[10px] font-bold">
@@ -187,10 +187,8 @@ const Card = ({ songData, compact = false, playSong, cleanTitle }) => {
 
           <div
             aria-label={`Play ${displayTitle}`}
-            className={`absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 ${
-              isActive
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0"
+            className={`rb-play-fab absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center ${
+              isActive ? "rb-play-fab-visible !opacity-100 !translate-y-0" : ""
             }`}
           >
             {isActive && isPlaying ? (

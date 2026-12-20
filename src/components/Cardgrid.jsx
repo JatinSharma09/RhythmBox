@@ -50,15 +50,15 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
 
   const variants = {
     enter: (dir) => ({
-      x: dir > 0 ? 36 : -36,
+      transform: `translate3d(${dir > 0 ? 36 : -36}px, 0, 0)`,
       opacity: 0,
     }),
     center: {
-      x: 0,
+      transform: "translate3d(0, 0, 0)",
       opacity: 1,
     },
     exit: (dir) => ({
-      x: dir > 0 ? -36 : 36,
+      transform: `translate3d(${dir > 0 ? -36 : 36}px, 0, 0)`,
       opacity: 0,
     }),
   };
@@ -127,7 +127,11 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
           {/* Mobile: YouTube Music Horizontal Cover Carousel */}
           <div className="sm:hidden flex overflow-x-auto snap-x snap-mandatory gap-3 no-scrollbar pt-1 pb-3 -mx-4 px-4 scroll-px-4">
             {dataToRender.slice(0, 16).map((item, index) => (
-              <div key={`mob-trend-${item.id || index}`} className="flex-shrink-0 w-36 snap-start">
+              <div
+                key={`mob-trend-${item.id || index}`}
+                style={index < 6 ? { "--stagger-i": index } : undefined}
+                className={`flex-shrink-0 w-36 snap-start ${index < 6 ? "rb-card-stagger" : ""}`}
+              >
                 <Card
                   songData={item}
                   compact={false}
@@ -148,11 +152,15 @@ const CardGrid = ({ Data, title, loading = false, playSong, cleanTitle }) => {
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ type: "tween", ease: "easeInOut", duration: 0.18 }}
+                transition={{ type: "tween", ease: [0.23, 1, 0.32, 1], duration: 0.2 }}
                 className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4"
               >
                 {currentCards.map((item, index) => (
-                  <div key={`${currentPage}-${index}`} className="w-full">
+                  <div
+                    key={`${currentPage}-${index}`}
+                    style={index < 8 ? { "--stagger-i": index } : undefined}
+                    className={`w-full ${index < 8 ? "rb-card-stagger" : ""}`}
+                  >
                     <Card
                       songData={item}
                       compact={false}

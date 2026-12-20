@@ -7,6 +7,7 @@ import api from "../services/apiClient";
 import offlineDownloads from "../services/offlineDownloads";
 import { settingsManager, BG_VISUALIZER_OPTIONS } from "../services/settingsManager";
 import { createPointerSheenHandler } from "../utils/pointerSheen";
+import { rubberBand, EASE_OUT_BEZIER, EASE_DRAWER_BEZIER, EASE_EXIT_BEZIER } from "../utils/motion";
 import FullScreenProgressBar from "./FullScreenProgressBar";
 import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
@@ -96,8 +97,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const [queueFilter, setQueueFilter] = useState("all");
   const [eqOpen, setEqOpen] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [isGestureDragging, setIsGestureDragging] = useState(false);
   const [bgVisualizer, setBgVisualizer] = useState(() => settingsManager.getSettings().bgVisualizer);
   const swipeStartRef = useRef(null);
+  const dragLayerRef = useRef(null);
   const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
 
   useEffect(() => {
@@ -110,17 +113,68 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const handleHeaderTouchStart = (e) => {
-    if (e.touches.length !== 1) return;
-    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.touches.length !== 1 || mobileSheetOpen || eqOpen || actionsMenuOpen) return;
+    const isHeader = Boolean(e.target.closest("[data-fs-drag-handle]"));
+    swipeStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      t: performance.now(),
+      isHeader,
+      axis: null,
+    };
+  };
+
+  const handleHeaderTouchMove = (e) => {
+    const start = swipeStartRef.current;
+    if (!start || e.touches.length !== 1 || mobileSheetOpen || eqOpen || actionsMenuOpen) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
+
+    if (!start.axis) {
+      if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+      start.axis = dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.15 ? "y" : "cancel";
+      if (start.axis === "y") setIsGestureDragging(true);
+    }
+
+    if (start.axis === "y" && dragLayerRef.current) {
+      const offset = dy >= 0 ? dy : rubberBand(dy * 0.2, 24);
+      dragLayerRef.current.style.transition = "none";
+      dragLayerRef.current.style.transform = `translate3d(0, ${offset}px, 0)`;
+      dragLayerRef.current.style.opacity = dy >= 0 ? String(Math.max(0.55, 1 - dy / 420)) : "1";
+    }
+  };
+
+  const resetSheetDrag = () => {
+    if (dragLayerRef.current) {
+      dragLayerRef.current.style.transition =
+        "transform var(--dur-base) var(--ease-drawer), opacity var(--dur-fast) ease";
+      dragLayerRef.current.style.transform = "translate3d(0, 0, 0)";
+      dragLayerRef.current.style.opacity = "1";
+    }
+    setIsGestureDragging(false);
   };
 
   const handleHeaderTouchEnd = (e) => {
-    if (!swipeStartRef.current || e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - swipeStartRef.current.x;
-    const dy = e.changedTouches[0].clientY - swipeStartRef.current.y;
+    const start = swipeStartRef.current;
+    if (!start || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const elapsed = Math.max(1, performance.now() - start.t);
+    const vy = dy / elapsed;
     swipeStartRef.current = null;
-    if (dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.4 && !mobileSheetOpen && !eqOpen && !actionsMenuOpen) {
+
+    if (
+      start.axis === "y" &&
+      (dy > 105 || (vy > 0.15 && dy > 36)) &&
+      Math.abs(dy) > Math.abs(dx) * 1.2 &&
+      !mobileSheetOpen &&
+      !eqOpen &&
+      !actionsMenuOpen
+    ) {
+      setIsGestureDragging(false);
       onClose();
+    } else {
+      resetSheetDrag();
     }
   };
 
@@ -223,21 +277,30 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
       <AnimatePresence>
         {isVisible && (
           <m.div
+            ref={dragLayerRef}
             data-theme="obsidian"
-            initial={{ opacity: 0, y: "100%" }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: "100%" }}
-            transition={{ duration: 0.3, ease: "circOut" }}
+            initial={{ opacity: 0, transform: "translate3d(0, 100%, 0)" }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+            exit={{
+              opacity: 0,
+              transform: "translate3d(0, 100%, 0)",
+              transition: { duration: prefersReducedMotion ? 0.08 : 0.22, ease: EASE_EXIT_BEZIER },
+            }}
+            transition={{ duration: prefersReducedMotion ? 0.16 : 0.32, ease: EASE_DRAWER_BEZIER }}
             onTouchStart={handleHeaderTouchStart}
+            onTouchMove={handleHeaderTouchMove}
             onTouchEnd={handleHeaderTouchEnd}
-            className="fixed inset-0 z-[70] bg-[#09090B] text-white select-none overflow-hidden"
+            onTouchCancel={resetSheetDrag}
+            className={`fixed inset-x-0 top-0 h-[100dvh] z-[70] bg-[#09090B] text-white select-none overflow-hidden ${
+              isGestureDragging ? "rb-will-change" : ""
+            }`}
           >
             {/* Dynamic Fullscreen Background Engine */}
             {bgVisualizer !== "minimal-dark" && (
               <AppleMusicBackground
                 currentSong={currentSong}
                 isPlaying={isPlaying}
-                isOverlayOpen={eqOpen || isCommandOpen || isShortcutsOpen}
+                isOverlayOpen={eqOpen || isCommandOpen || isShortcutsOpen || isGestureDragging}
                 mode={prefersReducedMotion ? "static-ambient" : bgVisualizer}
               />
             )}
@@ -245,7 +308,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
             {/* Content Container */}
             <div className="relative z-10 h-full flex flex-col justify-between">
               {/* Floating Full-Bleed Mobile Header / Static Desktop Header */}
-              <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-8 bg-gradient-to-b from-black/55 via-black/20 to-transparent md:static md:px-8 md:py-3.5 md:bg-none flex-shrink-0">
+              <div
+                data-fs-drag-handle="true"
+                className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-8 bg-gradient-to-b from-black/55 via-black/20 to-transparent md:static md:px-8 md:py-3.5 md:bg-none flex-shrink-0 touch-none"
+              >
                 <button
                   type="button"
                   onClick={onClose}
@@ -388,10 +454,14 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     className="fixed inset-0 z-50 bg-black/60 rb-modal-backdrop flex items-center justify-center p-4"
                   >
                     <m.div
-                      initial={{ opacity: 0, scale: 0.95, y: 12 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: 12 }}
-                      transition={{ duration: 0.18 }}
+                      initial={{ opacity: 0, transform: "translate3d(0, 12px, 0) scale(0.96)" }}
+                      animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                      exit={{
+                        opacity: 0,
+                        transform: "translate3d(0, 8px, 0) scale(0.96)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }}
+                      transition={{ duration: 0.2, ease: EASE_OUT_BEZIER }}
                       onClick={(e) => e.stopPropagation()}
                       className="w-full max-w-lg rounded-3xl bg-[#121216]/95 border border-white/15 p-4 sm:p-5 shadow-2xl space-y-3"
                     >
@@ -447,14 +517,12 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                       />
                     </div>
 
-                    {/* Desktop Boxed Album Art (scales fluidly with both width and viewport height) */}
+                    {/* Desktop Boxed Album Art (subtle scale transition between paused & playing) */}
                     <div className="hidden md:flex items-center justify-center mb-5 lg:mb-6 flex-shrink-0 w-full">
                       <div className="w-[min(35vw,39vh,330px)] aspect-square relative flex items-center justify-center">
-                        <m.div
-                          initial={{ scale: 0.94, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          transition={{ delay: 0.1 }}
-                          className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.68)] bg-white/5 border border-white/15"
+                        <div
+                          className="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.68)] bg-white/5 border border-white/15 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)]"
+                          style={{ transform: isPlaying ? "scale(1)" : "scale(0.94)" }}
                         >
                           <SafeImage
                             src={currentSong?.image}
@@ -465,7 +533,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                             decoding="async"
                             className="w-full h-full object-cover"
                           />
-                        </m.div>
+                        </div>
                       </div>
                     </div>
 
@@ -496,7 +564,9 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                               isFav ? "rb-fs-pill-fav" : "text-white"
                             }`}
                           >
-                            {isFav ? <MdFavorite size={20} /> : <MdFavoriteBorder size={20} />}
+                            <span className="rb-icon-swap">
+                              {isFav ? <MdFavorite size={20} /> : <MdFavoriteBorder size={20} />}
+                            </span>
                           </button>
 
                           <button
@@ -550,19 +620,21 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                           onClick={togglePlayPause}
                           aria-label={isPlaying ? "Pause" : "Play"}
                           onPointerMove={handlePointerMove}
-                          className="rb-fs-pill rb-fs-pill-primary rb-glass-pill rb-pointer-glass flex-1 h-13 rounded-full flex items-center justify-center gap-2.5 text-base font-bold text-white cursor-pointer"
+                          className="rb-fs-pill rb-fs-pill-primary rb-glass-pill rb-pointer-glass flex-1 h-13 rounded-full flex items-center justify-center text-base font-bold text-white cursor-pointer"
                         >
-                          {isPlaying ? (
-                            <>
-                              <FaPause size={16} />
-                              <span>Pause</span>
-                            </>
-                          ) : (
-                            <>
-                              <FaPlay size={15} className="ml-0.5" />
-                              <span>Play</span>
-                            </>
-                          )}
+                          <span className="rb-icon-swap inline-flex items-center gap-2.5">
+                            {isPlaying ? (
+                              <>
+                                <FaPause size={16} />
+                                <span>Pause</span>
+                              </>
+                            ) : (
+                              <>
+                                <FaPlay size={15} className="ml-0.5" />
+                                <span>Play</span>
+                              </>
+                            )}
+                          </span>
                         </button>
 
                         <button
@@ -710,10 +782,13 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
               <AnimatePresence>
                 {mobileSheetOpen && (
                   <m.div
-                    initial={{ y: "100%" }}
-                    animate={{ y: 0 }}
-                    exit={{ y: "100%" }}
-                    transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ transform: "translate3d(0, 100%, 0)" }}
+                    animate={{ transform: "translate3d(0, 0, 0)" }}
+                    exit={{
+                      transform: "translate3d(0, 100%, 0)",
+                      transition: { duration: 0.2, ease: EASE_EXIT_BEZIER },
+                    }}
+                    transition={{ duration: 0.3, ease: EASE_DRAWER_BEZIER }}
                     className="md:hidden fixed inset-0 z-50 bg-[#0B0B0E]/92 flex flex-col overflow-hidden"
                   >
                     {/* Top Mini Player Bar on Expanded Sheet */}
@@ -773,7 +848,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <button
                           type="button"
                           onClick={() => setMobileSheetTab("queue")}
-                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 outline-none focus:outline-none ${mobileSheetTab === "queue"
+                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-colors duration-[var(--dur-fast)] outline-none focus:outline-none ${mobileSheetTab === "queue"
                               ? "bg-white text-black shadow-md"
                               : "text-white/60 hover:text-white"
                             }`}
@@ -783,7 +858,7 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <button
                           type="button"
                           onClick={() => setMobileSheetTab("lyrics")}
-                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-all duration-200 flex items-center gap-1.5 outline-none focus:outline-none ${mobileSheetTab === "lyrics"
+                          className={`px-5 py-1.5 rounded-full text-xs uppercase tracking-wider font-bold transition-colors duration-[var(--dur-fast)] flex items-center gap-1.5 outline-none focus:outline-none ${mobileSheetTab === "lyrics"
                               ? "bg-white text-black shadow-md"
                               : "text-white/60 hover:text-white"
                             }`}

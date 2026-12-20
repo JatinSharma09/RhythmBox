@@ -88,10 +88,10 @@ const Sidebar = () => {
 
   return (
     <>
-      {/* Full-Height Left Sidebar (Desktop & Tablet) */}
+      {/* Desktop / Tablet Sidebar */}
       <aside
         onPointerMove={handlePointerMove}
-        className={`hidden md:flex flex-col h-full rb-chrome rb-pointer-glass border-r border-line relative z-40 transition-[width] duration-200 ease-out flex-shrink-0 ${
+        className={`hidden md:flex flex-col h-full rb-chrome rb-pointer-glass border-r border-line relative z-40 transition-colors duration-[var(--dur-fast)] flex-shrink-0 ${
           isCollapsed ? "w-[74px]" : "w-[236px]"
         }`}
       >
@@ -274,11 +274,19 @@ const Sidebar = () => {
               className="flex flex-col items-center justify-center py-1 px-1 flex-1 min-w-0"
             >
               <div
-                className={`px-3 py-1 rounded-xl transition-colors ${
-                  active ? "bg-primary/16 text-primary" : "text-ink-muted"
+                className={`relative px-3 py-1 rounded-xl transition-colors ${
+                  active ? "text-primary" : "text-ink-muted"
                 }`}
               >
-                <item.icon size={21} />
+                {active && (
+                  <m.div
+                    layoutId="activeMobileNav"
+                    className="absolute inset-0 bg-primary/16 rounded-xl"
+                    initial={false}
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  />
+                )}
+                <item.icon size={21} className="relative z-10" />
               </div>
               <span
                 className={`text-[10px] mt-0.5 font-semibold truncate ${

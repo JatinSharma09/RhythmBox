@@ -99,12 +99,12 @@ const EqualizerPanel = ({ compact = false, showHeader = true }) => {
               aria-checked={isEnabled}
               aria-label="Toggle equalizer"
               onClick={handleToggleEnabled}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${
                 isEnabled ? "bg-primary" : "bg-tint-hover"
               }`}
             >
               <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${
                   isEnabled ? "translate-x-5" : "translate-x-0"
                 }`}
               />
@@ -141,16 +141,17 @@ const EqualizerPanel = ({ compact = false, showHeader = true }) => {
 
       {/* 5-Band Vertical Faders */}
       <div
-        className={`relative grid grid-cols-5 gap-2 sm:gap-4 pt-2 pb-1 px-1 transition-opacity ${
+        className={`relative grid grid-cols-5 gap-2 sm:gap-4 pt-2 pb-1 px-1 transition-opacity duration-[var(--dur-fast)] ${
           isEnabled ? "opacity-100" : "opacity-55"
         }`}
       >
         {EQ_BANDS.map((band, idx) => {
           const gain = bands[idx];
-          const percent = ((gain - MIN_EQ_DB) / (MAX_EQ_DB - MIN_EQ_DB)) * 100;
+          const ratio = (gain - MIN_EQ_DB) / (MAX_EQ_DB - MIN_EQ_DB);
           const isBoost = gain >= 0;
-          const fillBottom = isBoost ? 50 : percent;
-          const fillHeight = Math.abs(percent - 50);
+          const halfScale = Math.abs(ratio - 0.5) * 2;
+          const trackHeightPx = compact ? 112 : 144;
+          const thumbY = (0.5 - ratio) * trackHeightPx;
 
           return (
             <div key={band.frequency} className="flex flex-col items-center gap-2">
@@ -174,19 +175,16 @@ const EqualizerPanel = ({ compact = false, showHeader = true }) => {
                 <div className="w-1.5 h-full rounded-full bg-tint-hover relative overflow-hidden">
                   <div className="absolute left-0 right-0 top-1/2 h-px bg-line-strong -translate-y-1/2" />
                   <div
-                    className={`absolute left-0 right-0 rounded-full transition-all duration-75 ${
-                      isBoost ? "bg-primary" : "bg-cyan-500"
+                    className={`absolute left-0 right-0 h-1/2 rounded-full transition-transform duration-[var(--dur-instant)] ease-[var(--ease-snappy)] ${
+                      isBoost ? "bottom-1/2 origin-bottom bg-primary" : "top-1/2 origin-top bg-cyan-500"
                     }`}
-                    style={{
-                      bottom: `${fillBottom}%`,
-                      height: `${fillHeight}%`,
-                    }}
+                    style={{ transform: `scaleY(${halfScale})` }}
                   />
                 </div>
 
                 <div
-                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 translate-y-1/2 w-4 h-4 rounded-full bg-white shadow-md border-2 border-primary transition-all duration-75"
-                  style={{ bottom: `${percent}%` }}
+                  className="pointer-events-none absolute left-1/2 top-1/2 w-4 h-4 -mt-2 rounded-full bg-white shadow-md border-2 border-primary transition-transform duration-[var(--dur-instant)] ease-[var(--ease-snappy)]"
+                  style={{ transform: `translate3d(-50%, ${thumbY}px, 0)` }}
                 />
 
                 <input
