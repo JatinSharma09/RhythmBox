@@ -27,6 +27,7 @@ import { useToast } from "../context/ToastContext";
 import { AVAILABLE_PROVIDERS } from "../services/lyricsProviders";
 import { AUDIO_QUALITIES } from "../utils/songUtils";
 import { getInteractiveProps } from "../utils/a11y";
+import { EASE_OUT_BEZIER, EASE_DRAWER_BEZIER, EASE_EXIT_BEZIER } from "../utils/motion";
 import {
   THEME_OPTIONS,
   SURFACE_STYLES,
@@ -349,26 +350,45 @@ const Settings = () => {
       </div>
 
       {/* Mobile Sub-Page Sticky Back Bar (< md when inside a section) */}
-      {mobileSubPage && (
-        <div className="md:hidden flex items-center gap-3 pb-3 border-b border-line">
-          <button
-            type="button"
-            onClick={() => setMobileSubPage(null)}
-            aria-label="Back to Settings"
-            className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink cursor-pointer"
+      <AnimatePresence initial={false}>
+        {mobileSubPage && (
+          <m.div
+            key="mobile-back-bar"
+            initial={{ opacity: 0, transform: "translate3d(20px, 0, 0)" }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+            exit={{
+              opacity: 0,
+              transform: "translate3d(16px, 0, 0)",
+              transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+            }}
+            transition={{ duration: 0.24, ease: EASE_DRAWER_BEZIER }}
+            className="md:hidden flex items-center gap-3 pb-3 border-b border-line"
           >
-            <FiChevronLeft size={16} />
-            <span>Settings</span>
-          </button>
-          <h2 className="text-base font-display font-bold text-ink truncate">
-            {activeCatMeta.label}
-          </h2>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setMobileSubPage(null)}
+              aria-label="Back to Settings"
+              className="rb-pressable inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-tint hover:bg-tint-hover border border-line text-xs font-semibold text-ink cursor-pointer"
+            >
+              <FiChevronLeft size={16} />
+              <span>Settings</span>
+            </button>
+            <h2 className="text-base font-display font-bold text-ink truncate">
+              {activeCatMeta.label}
+            </h2>
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Native Grouped List Navigation (< md when at Settings root) */}
       {!mobileSubPage && (
-        <div className="md:hidden space-y-5">
+        <m.div
+          key="mobile-settings-root"
+          initial={{ opacity: 0, transform: "translate3d(-18px, 0, 0)" }}
+          animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+          transition={{ duration: 0.22, ease: EASE_DRAWER_BEZIER }}
+          className="md:hidden space-y-5"
+        >
           {mobileGroups.map((group) => (
             <section key={group.title} className="space-y-2">
               <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
@@ -413,7 +433,7 @@ const Settings = () => {
               </div>
             </section>
           ))}
-        </div>
+        </m.div>
       )}
 
       {/* Master-Detail Split Pane Container */}
@@ -466,15 +486,37 @@ const Settings = () => {
 
         {/* Right Detail Content Pane */}
         <main className={`${mobileSubPage ? "block" : "hidden md:block"} flex-1 min-w-0 w-full`}>
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             {/* 1. Appearance Studio (Surface Style, Themes, Accents & Lyrics) */}
             {activeCategory === "appearance" && (
               <m.div
                 key="appearance"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">
@@ -856,10 +898,32 @@ const Settings = () => {
             {activeCategory === "audio" && (
               <m.div
                 key="audio"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">
@@ -1045,10 +1109,32 @@ const Settings = () => {
             {activeCategory === "timer" && (
               <m.div
                 key="timer"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center justify-between border-b border-line pb-4">
@@ -1164,10 +1250,32 @@ const Settings = () => {
             {activeCategory === "data" && (
               <m.div
                 key="data"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">
@@ -1257,10 +1365,32 @@ const Settings = () => {
             {activeCategory === "shortcuts" && (
               <m.div
                 key="shortcuts"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="hidden md:block rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
@@ -1316,10 +1446,32 @@ const Settings = () => {
             {activeCategory === "about" && (
               <m.div
                 key="about"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                initial={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? { opacity: 0, transform: "translate3d(32px, 0, 0)" }
+                    : { opacity: 0, transform: "scale(0.985)" }
+                }
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+                exit={
+                  typeof window !== "undefined" && window.innerWidth < 768
+                    ? {
+                        opacity: 0,
+                        transform: "translate3d(24px, 0, 0)",
+                        transition: { duration: 0.14, ease: EASE_EXIT_BEZIER },
+                      }
+                    : {
+                        opacity: 0,
+                        transform: "scale(0.99)",
+                        transition: { duration: 0.12, ease: EASE_EXIT_BEZIER },
+                      }
+                }
+                transition={{
+                  duration: typeof window !== "undefined" && window.innerWidth < 768 ? 0.26 : 0.18,
+                  ease:
+                    typeof window !== "undefined" && window.innerWidth < 768
+                      ? EASE_DRAWER_BEZIER
+                      : EASE_OUT_BEZIER,
+                }}
                 className="rb-panel border rounded-3xl p-5 md:p-8 space-y-6 shadow-sm"
               >
                 <div className="flex items-center gap-3 border-b border-line pb-4">

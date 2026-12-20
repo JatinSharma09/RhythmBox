@@ -101,9 +101,16 @@ const Sidebar = () => {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="flex items-center gap-2 font-display font-extrabold text-xl text-ink tracking-tight cursor-pointer"
+              className="flex items-center gap-2.5 font-display font-extrabold text-xl text-ink tracking-tight cursor-pointer"
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+              <img
+                src="/favicon.svg"
+                alt=""
+                width="28"
+                height="28"
+                decoding="async"
+                className="w-7 h-7 rounded-lg flex-shrink-0"
+              />
               <span>RhythmBox</span>
             </button>
           )}
