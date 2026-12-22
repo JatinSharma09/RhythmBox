@@ -13,6 +13,7 @@ import LyricsPanel from "./LyricsPanel";
 import AppleMusicBackground from "./AppleMusicBackground";
 import EqualizerPanel from "./EqualizerPanel";
 import SafeImage from "./SafeImage";
+import AudioOutputPicker from "./AudioOutputPicker";
 import {
   DndContext,
   closestCenter,
@@ -50,6 +51,9 @@ import {
   MdFavoriteBorder,
   MdFormatQuote,
   MdChevronRight,
+  MdExpandMore,
+  MdCheck,
+  MdGradient,
 } from "react-icons/md";
 import { FaPlay, FaPause } from "react-icons/fa6";
 
@@ -97,11 +101,35 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
   const [queueFilter, setQueueFilter] = useState("all");
   const [eqOpen, setEqOpen] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [bgMenuOpen, setBgMenuOpen] = useState(false);
+  const [outputMenuOpen, setOutputMenuOpen] = useState(false);
   const [isGestureDragging, setIsGestureDragging] = useState(false);
   const [bgVisualizer, setBgVisualizer] = useState(() => settingsManager.getSettings().bgVisualizer);
   const swipeStartRef = useRef(null);
   const dragLayerRef = useRef(null);
   const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
+
+  useEffect(() => {
+    if (!actionsMenuOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === "Escape") {
+        setActionsMenuOpen(false);
+        setBgMenuOpen(false);
+        setOutputMenuOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [actionsMenuOpen]);
+
+  const closeActionsMenu = () => {
+    setActionsMenuOpen(false);
+    setBgMenuOpen(false);
+    setOutputMenuOpen(false);
+  };
+
+  const activeBgOption =
+    BG_VISUALIZER_OPTIONS.find((opt) => opt.id === bgVisualizer) || BG_VISUALIZER_OPTIONS[0];
 
   useEffect(() => {
     return settingsManager.subscribe((s) => setBgVisualizer(s.bgVisualizer));
@@ -334,7 +362,16 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                 <div className="relative flex-shrink-0">
                   <button
                     type="button"
-                    onClick={() => setActionsMenuOpen((prev) => !prev)}
+                    onClick={() => {
+                      setActionsMenuOpen((prev) => {
+                        const next = !prev;
+                        if (!next) {
+                          setBgMenuOpen(false);
+                          setOutputMenuOpen(false);
+                        }
+                        return next;
+                      });
+                    }}
                     aria-label="Player options menu"
                     aria-expanded={actionsMenuOpen}
                     onPointerMove={handlePointerMove}
@@ -347,44 +384,96 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     <>
                       <div
                         className="fixed inset-0 z-40"
-                        onClick={() => setActionsMenuOpen(false)}
+                        onClick={closeActionsMenu}
                       />
-                      <div className="absolute right-0 mt-2 w-64 rounded-2xl rb-dock bg-[#16161C]/95 border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
-                        <div className="px-2.5 pt-2 pb-2.5 mb-1 border-b border-white/10">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1.5">
-                            Background Style
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {BG_VISUALIZER_OPTIONS.map((opt) => {
-                              const isSelected = bgVisualizer === opt.id;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => {
-                                    settingsManager.setSetting("bgVisualizer", opt.id);
-                                    addToast(`${opt.shortLabel} active`, "info");
-                                  }}
-                                  aria-pressed={isSelected}
-                                  className={`min-h-[26px] px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                                    isSelected
-                                      ? "bg-primary text-on-primary shadow-sm"
-                                      : "bg-white/10 text-white/80 hover:bg-white/16 hover:text-white"
-                                  }`}
-                                >
-                                  {opt.shortLabel}
-                                </button>
-                              );
-                            })}
-                          </div>
+                      <div className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] max-h-[min(72dvh,520px)] overflow-y-auto rounded-2xl rb-dock bg-[#16161C]/95 border border-white/15 shadow-2xl p-1.5 z-50 text-sm">
+                        {/* Collapsible Background Style Dropdown */}
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBgMenuOpen((prev) => !prev);
+                              setOutputMenuOpen(false);
+                            }}
+                            aria-expanded={bgMenuOpen}
+                            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer min-h-[40px]"
+                          >
+                            <span className="flex items-center gap-3 min-w-0">
+                              <MdGradient size={18} className="text-primary flex-shrink-0" />
+                              <span className="truncate">Background Style</span>
+                            </span>
+                            <span className="flex items-center gap-1 text-[11px] text-white/55 flex-shrink-0 max-w-[108px]">
+                              <span className="truncate">{activeBgOption?.shortLabel}</span>
+                              <MdExpandMore
+                                size={18}
+                                className={`flex-shrink-0 transition-transform duration-200 ${
+                                  bgMenuOpen ? "rotate-180" : ""
+                                }`}
+                              />
+                            </span>
+                          </button>
+
+                          {bgMenuOpen && (
+                            <div className="mt-1 mb-1.5 mx-1 p-1.5 rounded-xl bg-white/[0.06] border border-white/10 space-y-0.5">
+                              {BG_VISUALIZER_OPTIONS.map((opt) => {
+                                const isSelected = bgVisualizer === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      settingsManager.setSetting("bgVisualizer", opt.id);
+                                      addToast(`${opt.shortLabel} active`, "info");
+                                      setBgMenuOpen(false);
+                                    }}
+                                    aria-pressed={isSelected}
+                                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer min-h-[34px] ${
+                                      isSelected
+                                        ? "bg-primary/20 text-primary font-semibold"
+                                        : "text-white/90 hover:bg-white/10"
+                                    }`}
+                                  >
+                                    <span className="min-w-0">
+                                      <span className="block truncate">{opt.shortLabel}</span>
+                                      <span
+                                        className={`block text-[10px] truncate ${
+                                          isSelected ? "text-primary/80" : "text-white/50"
+                                        }`}
+                                      >
+                                        {opt.badge}
+                                      </span>
+                                    </span>
+                                    {isSelected && (
+                                      <MdCheck size={15} className="flex-shrink-0 text-primary" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
+
+                        {/* Collapsible Audio Output Picker (hidden when unsupported) */}
+                        <AudioOutputPicker
+                          variant="menu"
+                          darkOverlay
+                          expanded={outputMenuOpen}
+                          onToggle={() => {
+                            setOutputMenuOpen((prev) => !prev);
+                            setBgMenuOpen(false);
+                          }}
+                          onSelect={closeActionsMenu}
+                        />
+
+                        <div className="my-1 border-t border-white/10" />
+
                         <button
                           type="button"
                           onClick={() => {
-                            setActionsMenuOpen(false);
+                            closeActionsMenu();
                             setEqOpen(true);
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer min-h-[40px]"
                         >
                           <MdEqualizer size={18} className="text-primary" />
                           <span>Sound Equalizer</span>
@@ -393,10 +482,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <button
                           type="button"
                           onClick={() => {
-                            setActionsMenuOpen(false);
+                            closeActionsMenu();
                             handleToggleDownload();
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer min-h-[40px]"
                         >
                           {currentDownloadState.status === "downloaded" ? (
                             <MdOfflinePin size={18} className="text-primary" />
@@ -415,10 +504,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                         <button
                           type="button"
                           onClick={() => {
-                            setActionsMenuOpen(false);
+                            closeActionsMenu();
                             handleGoToArtist();
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer min-h-[40px]"
                         >
                           <MdPerson size={18} className="text-white/75" />
                           <span>Go to Artist</span>
@@ -428,10 +517,10 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                           <button
                             type="button"
                             onClick={() => {
-                              setActionsMenuOpen(false);
+                              closeActionsMenu();
                               handleSaveQueue();
                             }}
-                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer"
+                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/90 hover:bg-white/10 transition-colors text-left cursor-pointer min-h-[40px]"
                           >
                             <MdBookmarkBorder size={18} className="text-white/75" />
                             <span>Save Queue as Playlist</span>
@@ -735,7 +824,11 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                   {/* Desktop Right Body */}
                   {activeTab === "lyrics" ? (
                     <div className="flex-1 overflow-hidden flex flex-col min-h-0 relative">
-                      <LyricsPanel currentSong={currentSong} isCompact={false} />
+                      <LyricsPanel
+                        currentSong={currentSong}
+                        isCompact={false}
+                        isActiveView={isVisible && activeTab === "lyrics"}
+                      />
                     </div>
                   ) : (
                     <div className="flex-1 overflow-y-auto pt-2 pb-20 custom-scrollbar">
@@ -873,7 +966,11 @@ const FullScreenPlayer = ({ isVisible, onClose }) => {
                     <div className="relative z-10 flex-1 overflow-hidden flex flex-col min-h-0 bg-transparent">
                       {mobileSheetTab === "lyrics" ? (
                         <div className="flex-1 overflow-hidden flex flex-col min-h-0 relative p-2">
-                          <LyricsPanel currentSong={currentSong} isCompact={false} />
+                          <LyricsPanel
+                            currentSong={currentSong}
+                            isCompact={false}
+                            isActiveView={isVisible && mobileSheetOpen && mobileSheetTab === "lyrics"}
+                          />
                         </div>
                       ) : (
                         <div className="flex-1 overflow-y-auto px-4 py-3 custom-scrollbar">

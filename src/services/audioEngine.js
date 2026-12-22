@@ -11,6 +11,23 @@ import offlineDownloads from './offlineDownloads';
 import { settingsManager } from './settingsManager';
 import { equalizerEngine } from './equalizer';
 
+export function isAudioOutputSelectionSupported() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  const hasMediaElSink =
+    typeof HTMLMediaElement !== 'undefined' &&
+    typeof HTMLMediaElement.prototype?.setSinkId === 'function';
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const hasCtxSink = Boolean(AudioCtx && typeof AudioCtx.prototype?.setSinkId === 'function');
+  const hasDeviceApi = Boolean(
+    navigator.mediaDevices &&
+      (typeof navigator.mediaDevices.selectAudioOutput === 'function' ||
+        typeof navigator.mediaDevices.enumerateDevices === 'function')
+  );
+  return (hasMediaElSink || hasCtxSink) && hasDeviceApi;
+}
+
 function createDeckElement() {
   if (typeof Audio === 'undefined') {
     return {
@@ -68,11 +85,15 @@ class AudioEngine {
     this.onEndedCallback = null;
     this.onCrossfadeNextCallback = null;
     this.onErrorCallback = null;
+    this.onOutputChangeCallback = null;
+    this.audioOutputDeviceId = initialSettings.audioOutputDeviceId || 'default';
+    this.outputDevices = [];
 
     this._corsRetriedSession = -1;
     this._setupDeckListeners(0);
     this._setupDeckListeners(1);
     this._setupDspSync();
+    this._setupAudioOutputSync();
   }
 
   // Backward compatibility getters for active <audio> deck
@@ -101,6 +122,175 @@ class AudioEngine {
   _applyCurrentDsp(targetDeck = this.audio) {
     const settings = settingsManager.getSettings();
     equalizerEngine.applySettings(targetDeck, settings);
+    if (this.audioOutputDeviceId && this.audioOutputDeviceId !== 'default') {
+      this._applySinkIdToTarget(equalizerEngine.ctx, this.audioOutputDeviceId).catch(() => {});
+    }
+  }
+
+  _setupAudioOutputSync() {
+    if (!isAudioOutputSelectionSupported()) return;
+
+    if (this.audioOutputDeviceId && this.audioOutputDeviceId !== 'default') {
+      this.setAudioOutputDevice(this.audioOutputDeviceId, { silent: true }).catch(() => {});
+    }
+
+    if (typeof navigator.mediaDevices?.addEventListener === 'function') {
+      this._handleDeviceChange = async () => {
+        try {
+          const devices = await this.getAudioOutputDevices();
+          if (this.audioOutputDeviceId !== 'default') {
+            const stillPresent = devices.some((d) => d.deviceId === this.audioOutputDeviceId);
+            if (!stillPresent && devices.length > 0) {
+              await this.setAudioOutputDevice('default', { silent: true });
+              this.onOutputChangeCallback?.({
+                deviceId: 'default',
+                fellBack: true,
+                reason: 'unplugged',
+              });
+            }
+          }
+        } catch {
+          // Ignore passive devicechange errors
+        }
+      };
+      navigator.mediaDevices.addEventListener('devicechange', this._handleDeviceChange);
+    }
+  }
+
+  async _applySinkIdToTarget(target, deviceId) {
+    if (!target || typeof target.setSinkId !== 'function') return false;
+    const normalized = deviceId === 'default' ? '' : deviceId;
+    await target.setSinkId(normalized);
+    return true;
+  }
+
+  async getAudioOutputDevices() {
+    if (!isAudioOutputSelectionSupported()) return [];
+    const seen = new Set();
+    const devices = [];
+    if (typeof navigator.mediaDevices?.enumerateDevices === 'function') {
+      try {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        list
+          .filter((d) => d.kind === 'audiooutput')
+          .forEach((d, idx) => {
+            if (!d.deviceId || d.deviceId === 'default' || seen.has(d.deviceId)) return;
+            seen.add(d.deviceId);
+            const fallbackLabel =
+              d.deviceId === 'communications'
+                ? 'Communications Default'
+                : `Speaker / Output ${idx + 1}`;
+            devices.push({
+              deviceId: d.deviceId,
+              label: d.label || fallbackLabel,
+            });
+          });
+      } catch {
+        // Ignore enumerate errors (e.g., permission restricted)
+      }
+    }
+    this.outputDevices = devices;
+    return devices;
+  }
+
+  async promptSelectAudioOutput() {
+    if (!isAudioOutputSelectionSupported()) {
+      return { status: 'unsupported', devices: [] };
+    }
+
+    if (typeof navigator.mediaDevices?.selectAudioOutput === 'function') {
+      try {
+        const selected = await navigator.mediaDevices.selectAudioOutput();
+        if (selected?.deviceId) {
+          const ok = await this.setAudioOutputDevice(selected.deviceId);
+          const devices = await this.getAudioOutputDevices();
+          return ok
+            ? {
+                status: 'selected',
+                deviceId: selected.deviceId,
+                label: selected.label || 'Selected Output',
+                devices,
+              }
+            : { status: 'error', devices };
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          return { status: 'cancelled', devices: this.outputDevices };
+        }
+        // Fall through to getUserMedia permission unlock if selectAudioOutput is blocked/unsupported
+      }
+    }
+
+    // Chromium/Edge stable hides Bluetooth & external audiooutput devices until mic permission is granted once.
+    if (typeof navigator.mediaDevices?.getUserMedia === 'function') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (stream && typeof stream.getTracks === 'function') {
+          stream.getTracks().forEach((track) => track.stop());
+        }
+        const devices = await this.getAudioOutputDevices();
+        return {
+          status: devices.length > 0 ? 'detected' : 'empty',
+          devices,
+        };
+      } catch (err) {
+        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+          return { status: 'permission-denied', devices: this.outputDevices };
+        }
+        if (err?.name === 'NotFoundError') {
+          const devices = await this.getAudioOutputDevices();
+          return { status: 'no-mic', devices };
+        }
+      }
+    }
+
+    const devices = await this.getAudioOutputDevices();
+    return {
+      status: devices.length > 0 ? 'detected' : 'empty',
+      devices,
+    };
+  }
+
+  async setAudioOutputDevice(deviceId = 'default', { silent = false } = {}) {
+    const nextId = typeof deviceId === 'string' && deviceId.trim() ? deviceId.trim() : 'default';
+    if (!isAudioOutputSelectionSupported()) return false;
+
+    try {
+      const results = await Promise.all([
+        ...this.decks.map((deck) => this._applySinkIdToTarget(deck, nextId)),
+        this._applySinkIdToTarget(equalizerEngine.ctx, nextId),
+      ]);
+      const applied = results.some(Boolean);
+      if (!applied && nextId !== 'default') {
+        return false;
+      }
+
+      this.audioOutputDeviceId = nextId;
+      settingsManager.setSetting('audioOutputDeviceId', nextId);
+      if (!silent) {
+        this.onOutputChangeCallback?.({ deviceId: nextId, fellBack: false });
+      }
+      return true;
+    } catch (err) {
+      if (err?.name === 'NotFoundError' || err?.name === 'NotAllowedError') {
+        if (nextId !== 'default') {
+          this.audioOutputDeviceId = 'default';
+          settingsManager.setSetting('audioOutputDeviceId', 'default');
+          await Promise.all([
+            ...this.decks.map((deck) => this._applySinkIdToTarget(deck, 'default').catch(() => {})),
+            this._applySinkIdToTarget(equalizerEngine.ctx, 'default').catch(() => {}),
+          ]);
+          this.onOutputChangeCallback?.({
+            deviceId: 'default',
+            fellBack: true,
+            reason: err.name,
+          });
+        }
+        return false;
+      }
+      console.warn('[AudioEngine] Failed to switch audio output:', err);
+      return false;
+    }
   }
 
   _setupDeckListeners(deckIndex) {
@@ -652,6 +842,13 @@ class AudioEngine {
 
   destroy() {
     this._cancelCrossfade();
+    if (
+      this._handleDeviceChange &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.mediaDevices?.removeEventListener === 'function'
+    ) {
+      navigator.mediaDevices.removeEventListener('devicechange', this._handleDeviceChange);
+    }
     for (const deck of this.decks) {
       try {
         deck.pause();

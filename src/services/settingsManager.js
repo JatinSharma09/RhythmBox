@@ -18,6 +18,8 @@ const STORAGE_KEYS = {
   LYRICS_PROVIDER: "rhythmbox_lyrics_provider",
   LYRICS_WORD_BY_WORD: "rhythmbox_lyrics_word_by_word",
   LYRICS_FONT_SIZE: "rhythmbox_lyrics_font_size",
+  KEEP_SCREEN_AWAKE_LYRICS: "rhythmbox_keep_screen_awake_lyrics",
+  AUDIO_OUTPUT_DEVICE_ID: "rhythmbox_audio_output_device_id",
   BG_VISUALIZER: "rhythmbox_bg_visualizer",
   AUTOPLAY: "rhythmbox_autoplay",
   CROSSFADE_DURATION: "rhythmbox_crossfade_duration",
@@ -117,6 +119,8 @@ const DEFAULT_SETTINGS = {
   karaokeHighlight: true, // boolean
   lyricsFontSize: "normal", // 'compact' | 'normal' | 'large' | 'extra-large'
   lyricsScale: 1.0, // float
+  keepScreenAwakeLyrics: true, // boolean
+  audioOutputDeviceId: "default", // string deviceId
   bgVisualizer: "static-ambient", // 'static-ambient' | 'artwork-wash' | 'micro-lava' | 'apple-music' | 'minimal-dark'
   autoplay: true, // boolean
   crossfadeDuration: 0, // 0 | 2 | 4 | 6 (seconds)
@@ -155,6 +159,14 @@ class SettingsManager {
         lyricsFontSize = DEFAULT_SETTINGS.lyricsFontSize;
       }
       const lyricsScale = savedScale ? parseFloat(savedScale) : (FONT_SIZE_TO_SCALE[lyricsFontSize] || 1.0);
+      const keepScreenAwakeLyrics = localStorage.getItem(STORAGE_KEYS.KEEP_SCREEN_AWAKE_LYRICS) !== null
+        ? localStorage.getItem(STORAGE_KEYS.KEEP_SCREEN_AWAKE_LYRICS) === "true"
+        : DEFAULT_SETTINGS.keepScreenAwakeLyrics;
+      const savedOutputDevice = localStorage.getItem(STORAGE_KEYS.AUDIO_OUTPUT_DEVICE_ID);
+      const audioOutputDeviceId =
+        savedOutputDevice && savedOutputDevice.trim()
+          ? savedOutputDevice.trim()
+          : DEFAULT_SETTINGS.audioOutputDeviceId;
 
       const bgVisualizer = normalizeBgVisualizer(
         localStorage.getItem(STORAGE_KEYS.BG_VISUALIZER) || DEFAULT_SETTINGS.bgVisualizer
@@ -203,6 +215,8 @@ class SettingsManager {
         karaokeHighlight,
         lyricsFontSize,
         lyricsScale,
+        keepScreenAwakeLyrics,
+        audioOutputDeviceId,
         bgVisualizer,
         autoplay,
         crossfadeDuration,
@@ -247,6 +261,14 @@ class SettingsManager {
           const num = Math.max(0.75, Math.min(1.6, parseFloat(value) || 1.0));
           localStorage.setItem("rhythmbox_lyrics_scale", String(num));
           localStorage.setItem(STORAGE_KEYS.LYRICS_FONT_SIZE, SCALE_TO_FONT_SIZE(num));
+          break;
+        }
+        case "keepScreenAwakeLyrics":
+          localStorage.setItem(STORAGE_KEYS.KEEP_SCREEN_AWAKE_LYRICS, String(Boolean(value)));
+          break;
+        case "audioOutputDeviceId": {
+          const normalized = typeof value === "string" && value.trim() ? value.trim() : "default";
+          localStorage.setItem(STORAGE_KEYS.AUDIO_OUTPUT_DEVICE_ID, normalized);
           break;
         }
         case "bgVisualizer":

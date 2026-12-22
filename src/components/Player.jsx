@@ -7,6 +7,7 @@ import offlineDownloads from "../services/offlineDownloads";
 import PlayerProgressBar from "./PlayerProgressBar";
 import LivingEqualizer from "./LivingEqualizer";
 import SafeImage from "./SafeImage";
+import AudioOutputPicker from "./AudioOutputPicker";
 import { getInteractiveProps } from "../utils/a11y";
 import { createPointerSheenHandler } from "../utils/pointerSheen";
 import { rubberBand } from "../utils/motion";
@@ -532,6 +533,8 @@ const Player = () => {
                   </span>
                 )}
               </button>
+
+              <AudioOutputPicker />
 
               <div className="flex items-center gap-2 group">
                 <button
