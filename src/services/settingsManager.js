@@ -18,9 +18,11 @@ const STORAGE_KEYS = {
   LYRICS_PROVIDER: "rhythmbox_lyrics_provider",
   LYRICS_WORD_BY_WORD: "rhythmbox_lyrics_word_by_word",
   LYRICS_FONT_SIZE: "rhythmbox_lyrics_font_size",
+  LYRICS_ALIGNMENT: "rhythmbox_lyrics_alignment",
   KEEP_SCREEN_AWAKE_LYRICS: "rhythmbox_keep_screen_awake_lyrics",
   AUDIO_OUTPUT_DEVICE_ID: "rhythmbox_audio_output_device_id",
   BG_VISUALIZER: "rhythmbox_bg_visualizer",
+  PROGRESS_BAR_STYLE: "rhythmbox_progress_bar_style",
   AUTOPLAY: "rhythmbox_autoplay",
   CROSSFADE_DURATION: "rhythmbox_crossfade_duration",
   VOLUME_NORMALIZATION: "rhythmbox_volume_normalization",
@@ -79,6 +81,36 @@ export function normalizeBgVisualizer(value) {
   return VALID_BG_MODES.has(value) ? value : "static-ambient";
 }
 
+export const PROGRESS_BAR_OPTIONS = [
+  {
+    id: "m3-split",
+    label: "M3 Split-Track",
+    shortLabel: "Split-Track",
+    badge: "Default",
+    description: "Rounded active and inactive bars with a crisp gap around the vertical pill thumb and end stop dot.",
+  },
+  {
+    id: "m3-wavy",
+    label: "M3 Expressive Wavy",
+    shortLabel: "Wavy",
+    badge: "Animated",
+    description: "Scrolling sine wave while playing that flattens smoothly when paused (static on Lite tier).",
+  },
+  {
+    id: "glass-pill",
+    label: "Thick Glass Pill",
+    shortLabel: "Glass Pill",
+    badge: "Continuous",
+    description: "Apple Music–style continuous rounded fill with a thick translucent pill track and subtle sheen.",
+  },
+];
+
+const VALID_PROGRESS_BAR_STYLES = new Set(PROGRESS_BAR_OPTIONS.map((o) => o.id));
+
+export function normalizeProgressBarStyle(value) {
+  return VALID_PROGRESS_BAR_STYLES.has(value) ? value : "m3-split";
+}
+
 export const CROSSFADE_OPTIONS = [
   { id: 0, label: "Off" },
   { id: 2, label: "2s" },
@@ -95,6 +127,18 @@ export function normalizeCrossfadeDuration(value) {
   if (num < 3) return 2;
   if (num < 5) return 4;
   return 6;
+}
+
+export const LYRICS_ALIGNMENT_OPTIONS = [
+  { id: "default", label: "Default" },
+  { id: "left", label: "Left" },
+  { id: "center", label: "Center" },
+];
+
+const VALID_LYRICS_ALIGNMENTS = new Set(LYRICS_ALIGNMENT_OPTIONS.map((o) => o.id));
+
+export function normalizeLyricsAlignment(value) {
+  return VALID_LYRICS_ALIGNMENTS.has(value) ? value : "default";
 }
 
 export const FONT_SIZE_TO_SCALE = {
@@ -119,9 +163,11 @@ const DEFAULT_SETTINGS = {
   karaokeHighlight: true, // boolean
   lyricsFontSize: "normal", // 'compact' | 'normal' | 'large' | 'extra-large'
   lyricsScale: 1.0, // float
+  lyricsAlignment: "default", // 'default' | 'left' | 'center'
   keepScreenAwakeLyrics: true, // boolean
   audioOutputDeviceId: "default", // string deviceId
   bgVisualizer: "static-ambient", // 'static-ambient' | 'artwork-wash' | 'micro-lava' | 'apple-music' | 'minimal-dark'
+  progressBarStyle: "m3-split", // 'm3-split' | 'm3-wavy' | 'glass-pill'
   autoplay: true, // boolean
   crossfadeDuration: 0, // 0 | 2 | 4 | 6 (seconds)
   volumeNormalization: false, // boolean
@@ -159,6 +205,9 @@ class SettingsManager {
         lyricsFontSize = DEFAULT_SETTINGS.lyricsFontSize;
       }
       const lyricsScale = savedScale ? parseFloat(savedScale) : (FONT_SIZE_TO_SCALE[lyricsFontSize] || 1.0);
+      const lyricsAlignment = normalizeLyricsAlignment(
+        localStorage.getItem(STORAGE_KEYS.LYRICS_ALIGNMENT) || DEFAULT_SETTINGS.lyricsAlignment
+      );
       const keepScreenAwakeLyrics = localStorage.getItem(STORAGE_KEYS.KEEP_SCREEN_AWAKE_LYRICS) !== null
         ? localStorage.getItem(STORAGE_KEYS.KEEP_SCREEN_AWAKE_LYRICS) === "true"
         : DEFAULT_SETTINGS.keepScreenAwakeLyrics;
@@ -170,6 +219,9 @@ class SettingsManager {
 
       const bgVisualizer = normalizeBgVisualizer(
         localStorage.getItem(STORAGE_KEYS.BG_VISUALIZER) || DEFAULT_SETTINGS.bgVisualizer
+      );
+      const progressBarStyle = normalizeProgressBarStyle(
+        localStorage.getItem(STORAGE_KEYS.PROGRESS_BAR_STYLE) || DEFAULT_SETTINGS.progressBarStyle
       );
       const autoplay = localStorage.getItem(STORAGE_KEYS.AUTOPLAY) !== null
         ? localStorage.getItem(STORAGE_KEYS.AUTOPLAY) === "true"
@@ -215,9 +267,11 @@ class SettingsManager {
         karaokeHighlight,
         lyricsFontSize,
         lyricsScale,
+        lyricsAlignment,
         keepScreenAwakeLyrics,
         audioOutputDeviceId,
         bgVisualizer,
+        progressBarStyle,
         autoplay,
         crossfadeDuration,
         volumeNormalization,
@@ -263,6 +317,12 @@ class SettingsManager {
           localStorage.setItem(STORAGE_KEYS.LYRICS_FONT_SIZE, SCALE_TO_FONT_SIZE(num));
           break;
         }
+        case "lyricsAlignment":
+          localStorage.setItem(
+            STORAGE_KEYS.LYRICS_ALIGNMENT,
+            normalizeLyricsAlignment(value)
+          );
+          break;
         case "keepScreenAwakeLyrics":
           localStorage.setItem(STORAGE_KEYS.KEEP_SCREEN_AWAKE_LYRICS, String(Boolean(value)));
           break;
@@ -273,6 +333,12 @@ class SettingsManager {
         }
         case "bgVisualizer":
           localStorage.setItem(STORAGE_KEYS.BG_VISUALIZER, normalizeBgVisualizer(value));
+          break;
+        case "progressBarStyle":
+          localStorage.setItem(
+            STORAGE_KEYS.PROGRESS_BAR_STYLE,
+            normalizeProgressBarStyle(value)
+          );
           break;
         case "autoplay":
           localStorage.setItem(STORAGE_KEYS.AUTOPLAY, String(Boolean(value)));

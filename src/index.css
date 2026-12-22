@@ -520,6 +520,126 @@
   contain-intrinsic-size: auto 280px;
 }
 
+/* Lyrics viewport optical edge fade & virtualization-free perf */
+.rb-lyrics-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 10%,
+    #000 86%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 10%,
+    #000 86%,
+    transparent 100%
+  );
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+.rb-lyric-line {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+  transform: scale(0.96);
+  opacity: 0.55;
+  color: rgba(255, 255, 255, 0.62);
+  transition:
+    opacity var(--dur-base) var(--ease-snappy),
+    transform var(--dur-base) var(--ease-spring),
+    color var(--dur-fast) ease;
+}
+
+.rb-lyric-line-active {
+  transform: scale(1.06);
+  opacity: 1;
+  color: #ffffff;
+  filter: none;
+}
+
+[data-motion-tier="high"] .rb-lyric-line:not(.rb-lyric-line-active) {
+  filter: blur(0.9px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rb-lyric-line:not(.rb-lyric-line-active):hover {
+    transform: scale(1.015);
+    opacity: 0.94;
+    color: #ffffff;
+    filter: none;
+  }
+}
+
+/* Subtle breathing dots for long instrumental breaks (>5s) */
+@keyframes rbInterludePulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.rb-interlude-dot {
+  animation: rbInterludePulse 1.6s ease-in-out infinite;
+}
+
+[data-motion-tier="lite"] .rb-interlude-dot {
+  animation: none !important;
+  opacity: 0.7;
+}
+
+[data-motion-tier="lite"] .rb-lyric-line {
+  filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-interlude-dot {
+    animation: none !important;
+    opacity: 0.75;
+  }
+  .rb-lyric-line {
+    filter: none !important;
+  }
+  .rb-wave-scroll {
+    animation: none !important;
+  }
+}
+
+/* M3 Expressive Wavy progress bar pure-CSS GPU scroll */
+@keyframes rbWaveShift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-28px, 0, 0);
+  }
+}
+
+.rb-wave-scroll {
+  animation: rbWaveShift 1.35s linear infinite;
+}
+
+.rb-wave-paused {
+  animation-play-state: paused !important;
+}
+
+[data-motion-tier="lite"] .rb-wave-scroll {
+  animation: none !important;
+}
+
+[data-motion-tier="lite"] .rb-wave-svg {
+  opacity: 0 !important;
+}
+
+[data-motion-tier="lite"] .rb-wave-fallback {
+  opacity: 1 !important;
+}
+
 @keyframes rbEq1 {
   0%, 100% { transform: scaleY(0.35); }
   50% { transform: scaleY(1); }

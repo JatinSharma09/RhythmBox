@@ -55,12 +55,6 @@ export async function fetchLrclib(query, signal) {
   const searchResult = await callSearchEndpoint(searchQuery, signal, durSec);
   if (searchResult) return searchResult;
 
-  // Attempt 5: Title-only search fallback if cleanArtist was specified but didn't match
-  if (cleanArtist && cleanArtist !== cleanTitle) {
-    const titleOnlyResult = await callSearchEndpoint(cleanTitle, signal, durSec);
-    if (titleOnlyResult) return titleOnlyResult;
-  }
-
   return null;
 }
 

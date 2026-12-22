@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   settingsManager,
   BG_VISUALIZER_OPTIONS,
+  PROGRESS_BAR_OPTIONS,
+  LYRICS_ALIGNMENT_OPTIONS,
   normalizeBgVisualizer,
+  normalizeProgressBarStyle,
+  normalizeLyricsAlignment,
   normalizeCrossfadeDuration,
 } from "./settingsManager";
 import { sleepTimer } from "./sleepTimer";
@@ -216,6 +220,46 @@ describe("settingsManager", () => {
 
     settingsManager.setSetting("audioOutputDeviceId", "   ");
     expect(settingsManager.getSettings().audioOutputDeviceId).toBe("default");
+  });
+
+  it("normalizes and persists progressBarStyle across reloads", () => {
+    expect(PROGRESS_BAR_OPTIONS.map((o) => o.id)).toEqual([
+      "m3-split",
+      "m3-wavy",
+      "glass-pill",
+    ]);
+    expect(settingsManager.getSettings().progressBarStyle).toBe("m3-split");
+
+    settingsManager.setSetting("progressBarStyle", "m3-wavy");
+    expect(settingsManager.getSettings().progressBarStyle).toBe("m3-wavy");
+    expect(localStorage.getItem("rhythmbox_progress_bar_style")).toBe("m3-wavy");
+
+    settingsManager.setSetting("progressBarStyle", "glass-pill");
+    expect(settingsManager.getSettings().progressBarStyle).toBe("glass-pill");
+
+    expect(normalizeProgressBarStyle("unknown-bar")).toBe("m3-split");
+    settingsManager.setSetting("progressBarStyle", "unknown-bar");
+    expect(settingsManager.getSettings().progressBarStyle).toBe("m3-split");
+  });
+
+  it("normalizes and persists lyricsAlignment across reloads", () => {
+    expect(LYRICS_ALIGNMENT_OPTIONS.map((o) => o.id)).toEqual([
+      "default",
+      "left",
+      "center",
+    ]);
+    expect(settingsManager.getSettings().lyricsAlignment).toBe("default");
+
+    settingsManager.setSetting("lyricsAlignment", "left");
+    expect(settingsManager.getSettings().lyricsAlignment).toBe("left");
+
+    settingsManager.setSetting("lyricsAlignment", "center");
+    expect(settingsManager.getSettings().lyricsAlignment).toBe("center");
+    expect(localStorage.getItem("rhythmbox_lyrics_alignment")).toBe("center");
+
+    expect(normalizeLyricsAlignment("justify")).toBe("default");
+    settingsManager.setSetting("lyricsAlignment", "justify");
+    expect(settingsManager.getSettings().lyricsAlignment).toBe("default");
   });
 });
 

@@ -49,12 +49,11 @@ export async function fetchKugouLyrics(query, signal) {
     const base64Content = downloadData?.content;
     if (!base64Content) return null;
 
-    // Decode Base64 UTF-8 content
+    // Decode Base64 UTF-8 content using TextDecoder
     let decodedText = '';
     try {
-      decodedText = decodeURIComponent(
-        escape(atob(base64Content))
-      );
+      const bytes = Uint8Array.from(atob(base64Content), (c) => c.charCodeAt(0));
+      decodedText = new TextDecoder('utf-8').decode(bytes);
     } catch {
       decodedText = atob(base64Content);
     }

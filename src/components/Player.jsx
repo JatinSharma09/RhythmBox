@@ -65,6 +65,7 @@ const Player = () => {
 
   const [queueOpen, setQueueOpen] = useState(false);
   const [queueMounted, setQueueMounted] = useState(false);
+  const [fullScreenMounted, setFullScreenMounted] = useState(false);
   const [isGestureActive, setIsGestureActive] = useState(false);
   const handlePointerMove = useMemo(() => createPointerSheenHandler(), []);
   const [downloadSnapshot, setDownloadSnapshot] = useState(() =>
@@ -77,6 +78,10 @@ const Player = () => {
   useEffect(() => {
     if (queueOpen) setQueueMounted(true);
   }, [queueOpen]);
+
+  useEffect(() => {
+    if (isFullScreen) setFullScreenMounted(true);
+  }, [isFullScreen]);
 
   useEffect(() => {
     return offlineDownloads.subscribe(setDownloadSnapshot);
@@ -581,8 +586,8 @@ const Player = () => {
         </div>
       </div>
 
-      {/* Code-split Full Screen Player Overlay */}
-      {isFullScreen && (
+      {/* Code-split Full Screen Player Overlay (kept mounted after first open so exit animation finishes) */}
+      {fullScreenMounted && (
         <Suspense fallback={null}>
           <FullScreenPlayer
             isVisible={isFullScreen}

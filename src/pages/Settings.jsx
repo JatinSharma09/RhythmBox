@@ -20,7 +20,7 @@ import {
   FiChevronLeft,
   FiChevronRight,
 } from "react-icons/fi";
-import { settingsManager, BG_VISUALIZER_OPTIONS, CROSSFADE_OPTIONS } from "../services/settingsManager";
+import { settingsManager, BG_VISUALIZER_OPTIONS, PROGRESS_BAR_OPTIONS, LYRICS_ALIGNMENT_OPTIONS, CROSSFADE_OPTIONS } from "../services/settingsManager";
 import { sleepTimer } from "../services/sleepTimer";
 import offlineDownloads from "../services/offlineDownloads";
 import { useToast } from "../context/ToastContext";
@@ -819,6 +819,30 @@ const Settings = () => {
                     </div>
                   </div>
 
+                  {/* Lyrics Alignment */}
+                  <div className="border-t border-line pt-4">
+                    <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block mb-2.5">
+                      Lyrics Alignment
+                    </label>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {LYRICS_ALIGNMENT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={settings.lyricsAlignment === opt.id}
+                          onClick={() => handleSettingChange("lyricsAlignment", opt.id)}
+                          className={`min-h-[36px] py-2.5 px-3 rounded-2xl text-xs font-semibold border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer ${
+                            settings.lyricsAlignment === opt.id
+                              ? "bg-primary/15 border-primary text-primary shadow-sm"
+                              : "rb-card text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {/* Progressive Karaoke Highlighting */}
                   <div className="flex items-center justify-between py-4 border-t border-line">
                     <div className="pr-4">
@@ -926,6 +950,93 @@ const Settings = () => {
                               </div>
                             </div>
                             <p className="text-xs text-ink-muted mt-1.5">
+                              {opt.description}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Progress Bar Style */}
+                  <div className="border-t border-line pt-4">
+                    <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block mb-2.5">
+                      Progress Bar Style
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {PROGRESS_BAR_OPTIONS.map((opt) => {
+                        const isActive = settings.progressBarStyle === opt.id;
+                        return (
+                          <div
+                            key={opt.id}
+                            {...getInteractiveProps(() =>
+                              handleSettingChange("progressBarStyle", opt.id)
+                            )}
+                            onClick={() =>
+                              handleSettingChange("progressBarStyle", opt.id)
+                            }
+                            aria-pressed={isActive}
+                            className={`p-4 rounded-2xl border transition-[background-color,border-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] cursor-pointer flex flex-col gap-2.5 ${
+                              isActive
+                                ? "bg-primary/10 border-primary/50 text-ink shadow-sm"
+                                : "rb-card text-ink-muted hover:text-ink"
+                            }`}
+                          >
+                            {/* Live Miniature Preview */}
+                            <div
+                              aria-hidden="true"
+                              className="h-7 px-1 flex items-center w-full"
+                            >
+                              {opt.id === "m3-split" && (
+                                <div className="relative w-full flex items-center gap-1.5">
+                                  <div className="h-2 w-[52%] rounded-full bg-primary" />
+                                  <div className="w-1 h-4.5 rounded-full bg-primary shrink-0" />
+                                  <div className="relative h-2 flex-1 rounded-full bg-tint-hover">
+                                    <span className="absolute right-0.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-primary/70" />
+                                  </div>
+                                </div>
+                              )}
+                              {opt.id === "m3-wavy" && (
+                                <div className="relative w-full flex items-center gap-1.5">
+                                  <svg
+                                    viewBox="0 0 84 16"
+                                    className="h-4 w-[52%] text-primary shrink-0 overflow-visible"
+                                  >
+                                    <path
+                                      d="M0 8 Q 7 2, 14 8 T 28 8 T 42 8 T 56 8 T 70 8 T 84 8"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="3.2"
+                                      strokeLinecap="round"
+                                    />
+                                  </svg>
+                                  <div className="w-1 h-4.5 rounded-full bg-primary shrink-0" />
+                                  <div className="relative h-2 flex-1 rounded-full bg-tint-hover">
+                                    <span className="absolute right-0.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-primary/70" />
+                                  </div>
+                                </div>
+                              )}
+                              {opt.id === "glass-pill" && (
+                                <div className="relative w-full h-3 rounded-full bg-tint-hover overflow-hidden">
+                                  <div className="h-full w-[58%] rounded-full bg-primary/85" />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-sm text-ink">
+                                {opt.shortLabel}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-tint border border-line text-ink-muted">
+                                  {opt.badge}
+                                </span>
+                                {isActive && (
+                                  <FiCheck size={15} className="text-primary" />
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-xs text-ink-muted leading-snug">
                               {opt.description}
                             </p>
                           </div>

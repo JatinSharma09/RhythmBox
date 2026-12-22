@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { cleanTrackTitle, cleanArtistName, isPlausibleDuration } from './cleaner';
+import {
+  cleanTrackTitle,
+  cleanArtistName,
+  getPrimaryArtistToken,
+  isPlausibleDuration,
+} from './cleaner';
 
 describe('cleaner.js Title and Artist Cleaner for Lyrics', () => {
   it('cleans Bollywood and soundtrack titles correctly', () => {
@@ -11,6 +16,19 @@ describe('cleaner.js Title and Artist Cleaner for Lyrics', () => {
     expect(cleanTrackTitle('Satranga (From "ANIMAL")')).toBe('Satranga');
     expect(cleanTrackTitle('Tum Hi Ho (Original Motion Picture Soundtrack)')).toBe('Tum Hi Ho');
     expect(cleanTrackTitle('Hanuman Chalisa by Shankar Mahadevan')).toBe('Hanuman Chalisa');
+    expect(cleanTrackTitle('Kesariya - by Arijit Singh')).toBe('Kesariya');
+    expect(cleanTrackTitle('Hanuman Chalisa by Hariharan', 'Hariharan')).toBe('Hanuman Chalisa');
+  });
+
+  it('preserves legitimate titles containing "by" and duo artist names', () => {
+    expect(cleanTrackTitle('Stand by Me')).toBe('Stand by Me');
+    expect(cleanTrackTitle('Stand by Me', 'Ben E. King')).toBe('Stand by Me');
+    expect(cleanTrackTitle('Side by Side')).toBe('Side by Side');
+    expect(cleanTrackTitle('Stand by My Side')).toBe('Stand by My Side');
+
+    expect(cleanArtistName('Vishal & Shekhar')).toBe('Vishal & Shekhar');
+    expect(cleanArtistName('Salim & Sulaiman')).toBe('Salim & Sulaiman');
+    expect(getPrimaryArtistToken('Vishal & Shekhar')).toBe('Vishal');
   });
 
   it('cleans HTML entities and quotes', () => {
