@@ -5,8 +5,31 @@
 // Regex for timestamp tags: [mm:ss.xx], [mm:ss.xxx], [mm:ss], [mm:ss:xx]
 const TIME_TAG_REGEX = /\[(\d{1,2}):(\d{2})(?:[.:](\d{2,3}))?\]/g;
 const WORD_TAG_REGEX = /<(\d{1,2}):(\d{2})(?:[.:](\d{2,3}))?>/g;
+const HAS_WORD_TAG_REGEX = /<(\d{1,2}):(\d{2})(?:[.:](\d{2,3}))?>/;
 const OFFSET_TAG_REGEX = /\[offset:\s*([+-]?\d+)\s*\]/i;
 const RTL_REGEX = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const XML_ENTITY_REGEX = /&(apos|quot|amp|lt|gt|#39|#039);/g;
+const XML_ENTITIES = {
+  apos: "'",
+  '#39': "'",
+  '#039': "'",
+  quot: '"',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+};
+
+function decodeXmlEntities(str) {
+  if (!str) return '';
+  return String(str).replace(XML_ENTITY_REGEX, (match, entity) => XML_ENTITIES[entity] ?? match);
+}
+
+function joinSyllablesText(syllables) {
+  return syllables.reduce(
+    (acc, syl, idx) => (idx === 0 ? syl.text : acc + (syl.appendToPrevious ? '' : ' ') + syl.text),
+    ''
+  );
+}
 
 /**
  * Parse single timestamp string to milliseconds
@@ -112,7 +135,8 @@ export function generateProportionalSyllables(text, lineStartMs, lineEndMs) {
   if (wordsRaw.length === 0) return [];
 
   const lineDuration = Math.max(800, lineEndMs - lineStartMs);
-  const activeSpan = lineDuration * 0.94;
+  const estimatedMax = Math.max(1800, wordsRaw.length * 480);
+  const activeSpan = Math.min(lineDuration * 0.94, estimatedMax);
   const weights = wordsRaw.map((w) => Math.max(1, w.length));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
 
@@ -157,7 +181,7 @@ export function parseLrc(lrcContent) {
     const matches = [...trimmed.matchAll(TIME_TAG_REGEX)];
     if (matches.length === 0) continue;
 
-    if (WORD_TAG_REGEX.test(trimmed)) {
+    if (HAS_WORD_TAG_REGEX.test(trimmed)) {
       hasEnhancedTags = true;
     }
 
@@ -190,7 +214,7 @@ export function parseLrc(lrcContent) {
     const lineEndMs = item.timeMs + durationMs;
 
     let syllables = [];
-    if (WORD_TAG_REGEX.test(item.rawText)) {
+    if (HAS_WORD_TAG_REGEX.test(item.rawText)) {
       syllables = parseEnhancedLineWords(item.rawText, item.timeMs, lineEndMs, offsetMs);
     } else {
       syllables = generateProportionalSyllables(item.text, item.timeMs, lineEndMs);
@@ -202,6 +226,7 @@ export function parseLrc(lrcContent) {
       text: item.text,
       syllables,
       isBackground: item.isBackground,
+      hasExplicitEnd: false,
     };
   });
 
@@ -233,6 +258,8 @@ export function mergeSplitPhrases(lines) {
     const combinedText = `${curr.text} ${next.text}`.trim();
 
     const canMerge =
+      curr.hasExplicitEnd !== false &&
+      next.hasExplicitEnd !== false &&
       lineGap >= 0 &&
       lineGap < 400 &&
       combinedSpan <= 8000 &&
@@ -340,15 +367,20 @@ export function parseTtml(ttmlContent) {
 
     const syllables = [];
     let spanMatch;
+    let prevSpanEndIndex = 0;
     spanRegex.lastIndex = 0;
 
     while ((spanMatch = spanRegex.exec(innerHtml)) !== null) {
       const sAttrs = extractAttrs(spanMatch[1]);
       const sBeginRaw = sAttrs['begin'] || sAttrs['lrc:begin'];
       const sEndRaw = sAttrs['end'] || sAttrs['lrc:end'];
-      const sText = spanMatch[2].replace(/<[^>]+>/g, '').trim();
+      const rawSpanText = decodeXmlEntities(spanMatch[2].replace(/<[^>]+>/g, ''));
+      const sText = rawSpanText.trim();
 
       if (sText) {
+        const between = syllables.length > 0 ? innerHtml.slice(prevSpanEndIndex, spanMatch.index) : '';
+        const appendToPrevious =
+          syllables.length > 0 && !/\s/.test(between) && !/^\s/.test(rawSpanText);
         const sBegin = sBeginRaw ? parseTtmlTimeMs(sBeginRaw) : beginMs;
         const sEnd = sEndRaw ? parseTtmlTimeMs(sEndRaw) : sBegin + 300;
         const sDuration = Math.max(50, sEnd - sBegin);
@@ -358,13 +390,16 @@ export function parseTtml(ttmlContent) {
           durationMs: sDuration,
           text: sText,
           isBackground,
-          appendToPrevious: false,
+          appendToPrevious,
         });
         hasWordLevelSync = true;
       }
+      prevSpanEndIndex = spanMatch.index + spanMatch[0].length;
     }
 
-    const plainText = innerHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const plainText = syllables.length > 0
+      ? joinSyllablesText(syllables)
+      : decodeXmlEntities(innerHtml.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
     if (!plainText) continue;
 
     const lineSyllables = syllables.length > 0
@@ -377,6 +412,7 @@ export function parseTtml(ttmlContent) {
       text: plainText,
       syllables: lineSyllables,
       isBackground: isBackground || isBackgroundVocals(plainText),
+      hasExplicitEnd: Boolean(rawEnd),
     });
   }
 

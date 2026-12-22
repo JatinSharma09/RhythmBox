@@ -117,7 +117,10 @@ export async function fetchAppleMusicLyrics(query, signal) {
           })
           .filter((s) => s.text.length > 0);
 
-        lineText = syllables.map((s) => s.text).join(' ');
+        lineText = syllables.reduce(
+          (acc, s, idx) => (idx === 0 ? s.text : acc + (s.appendToPrevious ? '' : ' ') + s.text),
+          ''
+        );
       } else if (typeof item.text === 'string') {
         lineText = item.text.trim();
       }
@@ -130,6 +133,7 @@ export async function fetchAppleMusicLyrics(query, signal) {
         text: lineText,
         syllables,
         isBackground,
+        hasExplicitEnd: Boolean(item.endtime || item.duration),
       });
     }
 

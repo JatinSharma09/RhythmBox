@@ -163,4 +163,90 @@ describe('parser.js Pure Parsing Functions', () => {
     expect(parsed.lines[1].timeMs).toBe(36381);
     expect(parsed.lines[1].durationMs).toBe(3648);
   });
+
+  it('parses alternating enhanced-LRC lines without skipping due to global regex state', () => {
+    const lrc = [
+      '[00:01.00]<00:01.00>One <00:01.40>two',
+      '[00:03.00]<00:03.00>Three <00:03.50>four',
+      '[00:05.00]<00:05.00>Five <00:05.50>six',
+      '[00:07.00]<00:07.00>Seven <00:07.50>eight',
+    ].join('\n');
+
+    const parsed = parseLrc(lrc);
+    expect(parsed.isWordSynced).toBe(true);
+    expect(parsed.lines).toHaveLength(4);
+    for (const line of parsed.lines) {
+      expect(line.syllables).toHaveLength(2);
+      expect(line.hasExplicitEnd).toBe(false);
+    }
+    expect(parsed.lines[1].syllables[0].text).toBe('Three');
+    expect(parsed.lines[1].syllables[0].timeMs).toBe(3000);
+    expect(parsed.lines[3].syllables[1].text).toBe('eight');
+    expect(parsed.lines[3].syllables[1].timeMs).toBe(7500);
+  });
+
+  it('keeps standard LRC lines separate when passed through mergeSplitPhrases', () => {
+    const lrc = [
+      '[00:01.00]First verse line',
+      '[00:02.50]Second verse line',
+      '[00:04.00]Third verse line',
+    ].join('\n');
+
+    const parsed = parseLrc(lrc);
+    const afterMerge = mergeSplitPhrases(parsed.lines);
+    expect(afterMerge).toHaveLength(3);
+    expect(afterMerge[0].text).toBe('First verse line');
+    expect(afterMerge[1].text).toBe('Second verse line');
+    expect(afterMerge[2].text).toBe('Third verse line');
+  });
+
+  it('caps proportional syllable fill across long instrumental gaps while preserving line duration', () => {
+    const lrc = [
+      '[00:10.00]Short chorus line',
+      '[00:35.00]Back after solo',
+    ].join('\n');
+
+    const parsed = parseLrc(lrc);
+    const first = parsed.lines[0];
+    expect(first.durationMs).toBe(25000);
+
+    const lastSyl = first.syllables[first.syllables.length - 1];
+    const vocalEndMs = lastSyl.timeMs + lastSyl.durationMs;
+    const totalFillMs = vocalEndMs - first.timeMs;
+    expect(totalFillMs).toBeLessThanOrEqual(2000);
+    expect(first.durationMs - totalFillMs).toBeGreaterThan(20000);
+  });
+
+  it('decodes XML entities and detects appendToPrevious spacing in TTML spans', () => {
+    const ttml = `
+<tt xmlns="http://www.w3.org/ns/ttml">
+  <body>
+    <div>
+      <p begin="00:05.000" end="00:08.000">
+        <span begin="00:05.000" end="00:05.300">Don&apos;t</span>
+        <span begin="00:05.300" end="00:05.700">say</span>
+        <span begin="00:05.700" end="00:06.100">for</span><span begin="00:06.100" end="00:06.600">ev</span><span begin="00:06.600" end="00:07.100">er</span>
+        <span begin="00:07.100" end="00:07.500">&amp;</span>
+        <span begin="00:07.500" end="00:07.900">&quot;now&#39;s&quot;</span>
+      </p>
+    </div>
+  </body>
+</tt>
+    `.trim();
+
+    const parsed = parseTtml(ttml);
+    expect(parsed.lines).toHaveLength(1);
+    const line = parsed.lines[0];
+    expect(line.hasExplicitEnd).toBe(true);
+    expect(line.text).toBe(`Don't say forever & "now's"`);
+    expect(line.syllables[0].text).toBe("Don't");
+    expect(line.syllables[2].text).toBe('for');
+    expect(line.syllables[2].appendToPrevious).toBe(false);
+    expect(line.syllables[3].text).toBe('ev');
+    expect(line.syllables[3].appendToPrevious).toBe(true);
+    expect(line.syllables[4].text).toBe('er');
+    expect(line.syllables[4].appendToPrevious).toBe(true);
+    expect(line.syllables[5].text).toBe('&');
+    expect(line.syllables[5].appendToPrevious).toBe(false);
+  });
 });
