@@ -199,6 +199,24 @@ describe("settingsManager", () => {
     expect(s2.lyricsFontSize).toBe("compact");
     expect(s2.lyricsScale).toBe(0.85);
   });
+
+  it("persists keepScreenAwakeLyrics and audioOutputDeviceId safely", () => {
+    const defaults = settingsManager.getSettings();
+    expect(defaults.keepScreenAwakeLyrics).toBe(true);
+    expect(defaults.audioOutputDeviceId).toBe("default");
+
+    settingsManager.setSetting("keepScreenAwakeLyrics", false);
+    settingsManager.setSetting("audioOutputDeviceId", "usb-dac-01");
+
+    const updated = settingsManager.getSettings();
+    expect(updated.keepScreenAwakeLyrics).toBe(false);
+    expect(localStorage.getItem("rhythmbox_keep_screen_awake_lyrics")).toBe("false");
+    expect(updated.audioOutputDeviceId).toBe("usb-dac-01");
+    expect(localStorage.getItem("rhythmbox_audio_output_device_id")).toBe("usb-dac-01");
+
+    settingsManager.setSetting("audioOutputDeviceId", "   ");
+    expect(settingsManager.getSettings().audioOutputDeviceId).toBe("default");
+  });
 });
 
 describe("songUtils audio quality extraction", () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { audioEngine } from "./audioEngine";
+import { audioEngine, isAudioOutputSelectionSupported } from "./audioEngine";
 
 describe("audioEngine dual-deck & crossfade", () => {
   beforeEach(() => {
@@ -87,5 +87,165 @@ describe("audioEngine dual-deck & crossfade", () => {
     const standby = audioEngine.decks[1 - audioEngine.activeDeckIndex];
     expect(standby.src).toBe("https://cdn.example.com/s3.mp4");
     expect(standby._preloadedTrackId).toBe("s3");
+  });
+
+  it("detects audio output selection support safely", () => {
+    expect(isAudioOutputSelectionSupported()).toBe(false);
+
+    const prevWindow = globalThis.window;
+    const prevNavigator = globalThis.navigator;
+    const prevHtmlMedia = globalThis.HTMLMediaElement;
+
+    try {
+      class MockMediaElement {}
+      MockMediaElement.prototype.setSinkId = vi.fn(async () => {});
+      Object.defineProperty(globalThis, "window", { value: {}, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLMediaElement", {
+        value: MockMediaElement,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          mediaDevices: {
+            enumerateDevices: vi.fn(async () => []),
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      expect(isAudioOutputSelectionSupported()).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLMediaElement", { value: prevHtmlMedia, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "navigator", { value: prevNavigator, configurable: true, writable: true });
+    }
+  });
+
+  it("switches output device and falls back to default on NotFoundError", async () => {
+    const prevWindow = globalThis.window;
+    const prevNavigator = globalThis.navigator;
+    const prevHtmlMedia = globalThis.HTMLMediaElement;
+    const prevSetSink0 = audioEngine.decks[0].setSinkId;
+    const prevSetSink1 = audioEngine.decks[1].setSinkId;
+    const prevCallback = audioEngine.onOutputChangeCallback;
+
+    try {
+      class MockMediaElement {}
+      MockMediaElement.prototype.setSinkId = vi.fn(async () => {});
+      Object.defineProperty(globalThis, "window", { value: {}, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLMediaElement", {
+        value: MockMediaElement,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          mediaDevices: {
+            enumerateDevices: vi.fn(async () => []),
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      const sink0 = vi.fn(async (id) => {
+        if (id === "missing-device") {
+          const err = new Error("Device not found");
+          err.name = "NotFoundError";
+          throw err;
+        }
+      });
+      const sink1 = vi.fn(async () => {});
+      audioEngine.decks[0].setSinkId = sink0;
+      audioEngine.decks[1].setSinkId = sink1;
+
+      const cb = vi.fn();
+      audioEngine.onOutputChangeCallback = cb;
+
+      const ok = await audioEngine.setAudioOutputDevice("headphones-1");
+      expect(ok).toBe(true);
+      expect(audioEngine.audioOutputDeviceId).toBe("headphones-1");
+      expect(sink0).toHaveBeenCalledWith("headphones-1");
+      expect(sink1).toHaveBeenCalledWith("headphones-1");
+      expect(cb).toHaveBeenCalledWith({ deviceId: "headphones-1", fellBack: false });
+
+      const failed = await audioEngine.setAudioOutputDevice("missing-device");
+      expect(failed).toBe(false);
+      expect(audioEngine.audioOutputDeviceId).toBe("default");
+      expect(cb).toHaveBeenCalledWith({
+        deviceId: "default",
+        fellBack: true,
+        reason: "NotFoundError",
+      });
+    } finally {
+      audioEngine.decks[0].setSinkId = prevSetSink0;
+      audioEngine.decks[1].setSinkId = prevSetSink1;
+      audioEngine.onOutputChangeCallback = prevCallback;
+      Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLMediaElement", { value: prevHtmlMedia, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "navigator", { value: prevNavigator, configurable: true, writable: true });
+    }
+  });
+
+  it("unlocks Bluetooth/external outputs via getUserMedia and stops tracks immediately", async () => {
+    const prevWindow = globalThis.window;
+    const prevNavigator = globalThis.navigator;
+    const prevHtmlMedia = globalThis.HTMLMediaElement;
+
+    try {
+      class MockMediaElement {}
+      MockMediaElement.prototype.setSinkId = vi.fn(async () => {});
+      const stopTrack = vi.fn();
+      const getUserMedia = vi.fn(async () => ({
+        getTracks: () => [{ stop: stopTrack }],
+      }));
+      let unlocked = false;
+      const enumerateDevices = vi.fn(async () =>
+        unlocked
+          ? [
+              { kind: "audiooutput", deviceId: "default", label: "Default" },
+              { kind: "audiooutput", deviceId: "bt-1", label: "Sony WH-1000XM5" },
+            ]
+          : [{ kind: "audiooutput", deviceId: "", label: "" }]
+      );
+
+      getUserMedia.mockImplementation(async () => {
+        unlocked = true;
+        return { getTracks: () => [{ stop: stopTrack }] };
+      });
+
+      Object.defineProperty(globalThis, "window", { value: {}, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLMediaElement", {
+        value: MockMediaElement,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, "navigator", {
+        value: { mediaDevices: { enumerateDevices, getUserMedia } },
+        configurable: true,
+        writable: true,
+      });
+
+      const before = await audioEngine.getAudioOutputDevices();
+      expect(before).toEqual([]);
+
+      const res = await audioEngine.promptSelectAudioOutput();
+      expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+      expect(stopTrack).toHaveBeenCalledTimes(1);
+      expect(res.status).toBe("detected");
+      expect(res.devices).toEqual([{ deviceId: "bt-1", label: "Sony WH-1000XM5" }]);
+
+      const deniedErr = new Error("Permission denied");
+      deniedErr.name = "NotAllowedError";
+      getUserMedia.mockRejectedValueOnce(deniedErr);
+      const denied = await audioEngine.promptSelectAudioOutput();
+      expect(denied.status).toBe("permission-denied");
+    } finally {
+      Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "HTMLMediaElement", { value: prevHtmlMedia, configurable: true, writable: true });
+      Object.defineProperty(globalThis, "navigator", { value: prevNavigator, configurable: true, writable: true });
+    }
   });
 });

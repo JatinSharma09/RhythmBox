@@ -25,6 +25,7 @@ const ArtistDetail = lazy(() => import("./pages/ArtistDetail"));
 const AlbumDetail = lazy(() => import("./pages/AlbumDetail"));
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Settings = lazy(() => import("./pages/Settings"));
+const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const OverlayModals = () => {
@@ -81,6 +82,7 @@ const AnimatedRoutes = () => {
         <Route path="/album/:id" element={<AlbumDetail />} />
         <Route path="/downloads" element={<Downloads />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/share-target" element={<ShareTarget />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </div>

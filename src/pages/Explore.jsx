@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useContext, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/apiClient";
 import { PlayerContext } from "../context/PlayerContext";
 import { normalizeSong } from "../utils/songUtils";
@@ -113,7 +113,16 @@ const SongResultCard = React.memo(({ songData, onCardClick, onOpenMenu }) => {
 
 const Explore = () => {
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get("q") || "";
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+
+  useEffect(() => {
+    const paramQuery = searchParams.get("q");
+    if (paramQuery !== null) {
+      setSearchQuery(paramQuery);
+    }
+  }, [searchParams]);
   const [activeFilter, setActiveFilter] = useState("All"); // All, Songs, Albums, Artists, Playlists
   const [searchResults, setSearchResults] = useState({
     albums: [],

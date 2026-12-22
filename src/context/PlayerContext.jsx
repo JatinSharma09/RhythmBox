@@ -909,6 +909,16 @@ export const PlayerProvider = ({ children }) => {
       addToast("Playback issue on current track. Skipping...", "error");
       playNextSong(true, false);
     };
+
+    audioEngine.onOutputChangeCallback = ({ fellBack, reason } = {}) => {
+      if (fellBack) {
+        const message =
+          reason === "unplugged"
+            ? "Audio output disconnected — switched to System Default"
+            : "Selected audio output unavailable — switched to System Default";
+        addToast(message, "info", 3200);
+      }
+    };
   }, [playNextSong, addToast]);
 
   const setVolume = useCallback((val) => {

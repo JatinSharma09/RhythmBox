@@ -26,6 +26,72 @@ export default defineConfig({
         scope: '/',
         start_url: '/',
         orientation: 'portrait',
+        launch_handler: {
+          client_mode: 'focus-existing',
+        },
+        shortcuts: [
+          {
+            name: 'Explore',
+            short_name: 'Explore',
+            description: 'Search songs, albums, artists, and playlists',
+            url: '/explore',
+            icons: [
+              {
+                src: '/pwa-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+              },
+            ],
+          },
+          {
+            name: 'Favorites',
+            short_name: 'Favorites',
+            description: 'Open your liked songs',
+            url: '/favorites',
+            icons: [
+              {
+                src: '/pwa-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+              },
+            ],
+          },
+          {
+            name: 'Downloads',
+            short_name: 'Downloads',
+            description: 'Listen to offline downloaded tracks',
+            url: '/downloads',
+            icons: [
+              {
+                src: '/pwa-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+              },
+            ],
+          },
+          {
+            name: 'Playlists',
+            short_name: 'Playlists',
+            description: 'Browse your saved playlists',
+            url: '/playlists',
+            icons: [
+              {
+                src: '/pwa-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+              },
+            ],
+          },
+        ],
+        share_target: {
+          action: '/share-target',
+          method: 'GET',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+          },
+        },
         icons: [
           {
             src: '/pwa-192x192.png',

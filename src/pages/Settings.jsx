@@ -38,6 +38,7 @@ import {
 } from "../utils/theme";
 import { usePlayerDispatch } from "../context/PlayerContext";
 import EqualizerPanel from "../components/EqualizerPanel";
+import AudioOutputPicker from "../components/AudioOutputPicker";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -848,6 +849,48 @@ const Settings = () => {
                     </button>
                   </div>
 
+                  {/* Keep Screen Awake in Lyrics Mode */}
+                  <div className="flex items-center justify-between py-4 border-t border-line">
+                    <div className="pr-4">
+                      <div className="text-sm font-semibold text-ink">
+                        Keep Screen Awake in Lyrics
+                      </div>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        Prevents display sleep while lyrics are open and audio is playing.
+                      </p>
+                      {typeof window !== "undefined" && window.isSecureContext === false ? (
+                        <p className="text-[11px] text-amber-500 mt-1">
+                          Requires HTTPS on mobile devices — open via Vercel preview or production URL.
+                        </p>
+                      ) : (
+                        typeof navigator !== "undefined" &&
+                        !navigator.wakeLock && (
+                          <p className="text-[11px] text-ink-subtle mt-1">
+                            Not supported by this browser.
+                          </p>
+                        )
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.keepScreenAwakeLyrics}
+                      onClick={() =>
+                        handleSettingChange(
+                          "keepScreenAwakeLyrics",
+                          !settings.keepScreenAwakeLyrics
+                        )
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[180ms] ease-[var(--ease-out)] focus:outline-none ${settings.keepScreenAwakeLyrics ? "bg-primary" : "bg-tint-hover"
+                        }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-[180ms] ease-[var(--ease-out)] ${settings.keepScreenAwakeLyrics ? "translate-x-5" : "translate-x-0"
+                          }`}
+                      />
+                    </button>
+                  </div>
+
                   {/* Fullscreen Background Style */}
                   <div className="border-t border-line pt-4">
                     <label className="text-xs font-semibold text-ink-muted uppercase tracking-wider block mb-2.5">
@@ -1016,6 +1059,9 @@ const Settings = () => {
                       })}
                     </div>
                   </div>
+
+                  {/* Audio Output Device Picker (Hidden when unsupported) */}
+                  <AudioOutputPicker variant="settings" />
 
                   {/* Volume Normalization */}
                   <div className="flex items-center justify-between py-4">

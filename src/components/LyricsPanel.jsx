@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { AnimatePresence, m } from 'framer-motion';
 import audioEngine from '../services/audioEngine';
 import useLyrics from '../hooks/useLyrics';
+import useWakeLock from '../hooks/useWakeLock';
+import { usePlayerState } from '../context/PlayerContext';
 import { activeLineIndex, isRtlText } from '../services/lyrics/parser';
 import { AVAILABLE_PROVIDERS } from '../services/lyricsProviders';
 import { settingsManager, FONT_SIZE_TO_SCALE } from '../services/settingsManager';
@@ -13,9 +15,11 @@ import {
   MdTune,
   MdSync,
   MdMusicNote,
+  MdWbSunny,
 } from 'react-icons/md';
 
-const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
+const LyricsPanel = ({ currentSong, onClose, isCompact = false, isActiveView = true }) => {
+  const { isPlaying } = usePlayerState();
   const {
     status,
     lyrics,
@@ -58,6 +62,14 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
     }
   });
 
+  const [keepScreenAwakeLyrics, setKeepScreenAwakeLyrics] = useState(
+    () => settingsManager.getSettings().keepScreenAwakeLyrics !== false
+  );
+
+  const { isActive: wakeLockActive, reason: wakeLockReason } = useWakeLock(
+    Boolean(keepScreenAwakeLyrics && isPlaying && isActiveView)
+  );
+
   // UI state
   const [currentLineIndex, setCurrentLineIndex] = useState(-1);
   const [hoveredLineIndex, setHoveredLineIndex] = useState(-1);
@@ -97,6 +109,9 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
       }
       if (typeof newSettings.karaokeHighlight === 'boolean') {
         setWordByWordMode(newSettings.karaokeHighlight);
+      }
+      if (typeof newSettings.keepScreenAwakeLyrics === 'boolean') {
+        setKeepScreenAwakeLyrics(newSettings.keepScreenAwakeLyrics);
       }
       if (newSettings.lyricsProvider && newSettings.lyricsProvider !== preferredProvider) {
         changeProvider(newSettings.lyricsProvider);
@@ -352,6 +367,39 @@ const LyricsPanel = ({ currentSong, onClose, isCompact = false }) => {
               Plain Text {lyrics?.source ? `• ${lyrics.source}` : ''}
             </span>
           )}
+          {wakeLockActive && (
+            <span
+              className="rb-glass-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 text-white/80 border border-white/15"
+              title="Screen wake lock active while lyrics are playing"
+            >
+              <MdWbSunny className="h-3 w-3 text-primary" aria-hidden="true" />
+              Screen awake
+            </span>
+          )}
+          {!wakeLockActive &&
+            keepScreenAwakeLyrics &&
+            isPlaying &&
+            isActiveView &&
+            wakeLockReason === 'insecure' && (
+              <span
+                className="rb-glass-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-200 border border-amber-400/25"
+                title="Mobile browsers require HTTPS (e.g. Vercel preview) for Screen Wake Lock"
+              >
+                Awake needs HTTPS
+              </span>
+            )}
+          {!wakeLockActive &&
+            keepScreenAwakeLyrics &&
+            isPlaying &&
+            isActiveView &&
+            wakeLockReason === 'blocked' && (
+              <span
+                className="rb-glass-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 text-white/60 border border-white/15"
+                title="Screen Wake Lock was blocked by Battery Saver or browser settings"
+              >
+                Awake blocked
+              </span>
+            )}
         </div>
 
         {/* Action Controls */}
